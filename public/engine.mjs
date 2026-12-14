@@ -556,9 +556,46 @@ export function dailyWorld(day) {
  const n = Math.floor(Date.parse(day+'T00:00:00Z')/86400000);
  return {...worlds[1+((n%2)+2)%2], rulesVersion:day >= '2026-12-15' ? 2 : 1};
 }
+// Population is the objective. The three hidden resource values still drive
+// the world's systems, but they are not points and cannot resurrect people.
+// All quantities are authored fictional game parameters, not disaster forecasts.
+const POPULATION = {harvest:240,orbit:120,delta:1200};
+const deficit=(target,value)=>Math.max(0,target-value);
+function survivalRisk(id,step,choice,history,stats){
+ const [a,b,c]=stats,d=deficit;
+ if(id==='delta'){
+  const risk=[
+   d(55,a)*.18,
+   d(70,a)*.16+(choice===0?d(75,a)*.12+(history[0]===1?1.5:0):0),
+   (d(80,a)*.25+d(60,b)*.15+d(35,c)*.15)*(choice===0?.55:1),
+   d(80,a)*.23+d(45,c)*.12+(choice===0?d(90,a)*.20:0),
+   d(90,a)*.40+d(70,b)*.20+d(35,c)*.24,
+   d(80,a)*.15+d(50,c)*.20+d(50,b)*.10
+  ];
+  return {risk:risk[step],cause:['early flood exposure','rising downstream water','inundation of homes','unsafe access and shortages','peak flooding and limited response capacity','recovery and essential supplies'][step]};
+ }
+ if(id==='orbit'){
+  const risk=[
+   d(70,a)*.27,
+   d(70,a)*.18+d(60,b)*.20,
+   d(65,a)*.16+d(50,b)*.20+d(45,c)*.12,
+   d(75,a)*.35+d(60,b)*.30,
+   d(70,a)*.24+d(45,b)*.16+d(60,c)*.20,
+   d(75,a)*.35+d(55,b)*.24+d(60,c)*.20
+  ];
+  return {risk:risk[step],cause:['the oxygen leak','life support during orbital shadow','depleted communications and life support','cooling failure','evacuation delays','rescue and docking complications'][step]};
+ }
+ const risk=[
+  d(60,a)*.20+d(40,c)*.20,
+  d(45,b)*.18+d(50,c)*.25,
+  d(65,a)*.18+d(55,b)*.32+d(55,c)*.30
+ ];
+ return {risk:risk[step],cause:['water and power shortages','storm disruption','food shortages and hospital outages'][step]};
+}
 export function play(world, history) {
  if(!Array.isArray(history)||history.length>world.steps.length) throw Error('Invalid history');
  let stats=[...world.initial], events=[];
+ const initialPopulation=POPULATION[world.id];if(!Number.isSafeInteger(initialPopulation))throw Error('Unknown population');let alive=initialPopulation;
  for(let i=0;i<history.length;i++){
   const c=history[i]; if(!Number.isInteger(c)||c<0||c>2) throw Error('Invalid choice');
   const option=decisionFor(world,history.slice(0,i),stats)[2][c];
@@ -569,12 +606,19 @@ export function play(world, history) {
   if(world.id==='delta' && i===2 && stats[1]<45){stats[0]=clamp(stats[0]-12);cascade=' Damaged wetlands cannot absorb the rising water.';}
   if(world.id==='delta' && i===4 && stats[2]<35){stats[0]=clamp(stats[0]-10);cascade=' Resource shortages delay repairs.';}
   if(world.id==='harvest' && i===2 && stats[2]<35){stats[1]=clamp(stats[1]-15);cascade=' Fuel shortages delay the delivery.';}
-  events.push({choice:option[0],effect:option[2]+cascade,stats:[...stats]});
+  const {risk,cause}=survivalRisk(world.id,i,c,history,stats);
+  // Percent loss is evaluated against the people still alive at this stage.
+  // Round to whole people and never deduct more than remain.
+  const lost=Math.min(alive,Math.round(alive*Math.max(0,Math.min(100,risk))/100));
+  alive-=lost;
+  const consequence=lost?(' '+lost+' '+(lost===1?'life lost':'lives lost')+' due to '+cause+'.'):' No lives lost during this event.';
+  events.push({choice:option[0],effect:option[2]+cascade+consequence,stats:[...stats],population:alive,lost});
  }
  const complete=history.length===world.steps.length;
- const score=Math.round(stats.reduce((a,b)=>a+b,0)/stats.length);
- const ending=score>=75&&Math.min(...stats)>=50?'Flourishing':Math.min(...stats)<25?'Fractured':score>=50?'Holding on':'Precarious';
- return {stats,events,complete,score,ending,next:complete?null:decisionFor(world,history,stats)};
+ const score=Math.round(alive/initialPopulation*1000)/10;
+ const ending=alive===initialPopulation?'Everyone survived':score>=90?'Most survived':score>=70?'A difficult survival':alive===0?'No survivors':'Devastating losses';
+ const population={initial:initialPopulation,alive,lost:initialPopulation-alive,percent:score};
+ return {stats,events,population,complete,score,ending,next:complete?null:decisionFor(world,history,stats)};
 }
 export function validate(world){
  let paths=0; const endings=new Set(); const scores=new Set();

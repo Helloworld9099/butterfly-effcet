@@ -12,15 +12,21 @@ async function init3D(){
  try{const {createWorld}=await import('./world.bundle.js');world=createWorld($('scene'),$('markers'),showInspection,graphicsFallback);window.__butterflyDiagnostics=()=>world?.diagnostics();world.pause($('pause').checked);world.quality($('quality').value);if(state)applyWorld(state,false);}
  catch(e){graphicsFallback(e);}
 }
-function fillStats(){
- $('stats').replaceChildren(...state.labels.map((label,i)=>{const d=document.createElement('div');d.className='stat';const row=document.createElement('div');row.className='statrow';const name=document.createElement('span');name.textContent=label;const n=document.createElement('strong');n.textContent=state.stats[i];row.append(name,n);const p=document.createElement('progress');p.max=100;p.value=state.stats[i];p.setAttribute('aria-label',label);d.append(row,p);return d;}));
+const count=n=>Number(n).toLocaleString('en-US');
+function fillPopulation(){
+ const p=state.population;if(!p)return;
+ const total=$('populationCount'),previous=Number(total.dataset.alive);
+ total.textContent=count(p.alive);total.dataset.alive=String(p.alive);
+ $('populationTotal').textContent='/ '+count(p.initial);
+ $('populationLoss').textContent=p.lost?count(p.lost)+' lost · '+p.percent.toFixed(1)+'% remaining':'All lives preserved';
+ if(Number.isFinite(previous)&&previous>p.alive&&!reduced){total.classList.remove('populationDrop');void total.offsetWidth;total.classList.add('populationDrop');}
 }
 function render(animate=false){
  if(!state)return;selected=null;$('mode').textContent=tutorial?'Daily world':'Tutorial';$('title').textContent=state.title;
 
- fillStats();$('progress').textContent=state.complete?'WORLD RESOLVED':'DECISION '+(state.history.length+1)+' / '+state.total;
+ fillPopulation();$('progress').textContent=state.complete?'WORLD RESOLVED':'DECISION '+(state.history.length+1)+' / '+state.total;
  $('steps').replaceChildren(...Array.from({length:state.total},(_,i)=>{const x=document.createElement('i');x.className=i<state.history.length?'done':i===state.history.length?'current':'';return x;}));
- $('question').textContent=state.complete?state.ending+' · '+state.score+'/100':state.next[0];$('brief').textContent=state.complete?'Your decisions have changed this world. Explore its final state or review your timeline.':state.intro;
+ $('question').textContent=state.complete?state.ending:state.next[0];$('brief').textContent=state.complete?count(state.population.alive)+' of '+count(state.population.initial)+' people survived ('+state.population.percent.toFixed(1)+'%). '+count(state.population.lost)+' lives lost.':state.intro+' Your goal: keep as many people alive as possible.';
  $('clue').textContent=state.next?.[1]||'You can continue exploring your completed world.';$('places').replaceChildren(...PLACES[state.theme].map(p=>{const b=document.createElement('button');b.type='button';b.textContent=p.name;b.onclick=()=>{if(world)world.inspect(p.id,true);else showInspection(p,inspection(state.theme,p.id,state));};return b;}));
  $('choices').replaceChildren();$('commit').hidden=state.complete;$('commit').disabled=true;$('share').hidden=!state.complete||tutorial;
  message(state.complete?(tutorial?'Tutorial complete. Practice again whenever you like.':'Your one daily attempt is complete. Return tomorrow.'):'Confirmed decisions cannot be undone.');
@@ -49,7 +55,7 @@ $('commit').onclick=async()=>{
    const data=await r.json();if(!r.ok)throw Error(data.error||'Unable to save decision');state=data;
   }
   $('choices').querySelectorAll('button').forEach(b=>b.disabled=true);message('Your decision is confirmed. Watch the world respond.');
-  applyWorld(state,true);fillStats();await showSequence(state.events.at(-1).effect);render(false);
+  applyWorld(state,true);fillPopulation();await showSequence(state.events.at(-1).effect);render(false);
  }catch(e){message(e.message+' Reload to restore your saved progress.');}
  finally{busy=false;$('mode').disabled=false;}
 };
@@ -61,5 +67,5 @@ $('settingsToggle').onclick=()=>{const open=$('settings').hidden;$('settings').h
 $('quality').onchange=()=>world?.quality($('quality').value);$('pause').checked=reduced;$('pause').onchange=()=>{world?.pause($('pause').checked);if($('pause').checked){world?.skip();finishSequence();}};
 let audio=null;
 $('sound').onchange=async()=>{try{if(!$('sound').checked){await audio?.ctx.close();audio=null;return;}const ctx=new AudioContext(),buffer=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate),data=buffer.getChannelData(0);let prev=0;for(let i=0;i<data.length;i++){prev=(prev+(Math.random()*2-1)*.045)*.98;data[i]=prev;}const src=ctx.createBufferSource();src.buffer=buffer;src.loop=true;const filter=ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=state?.theme==='space'?180:1250;const gain=ctx.createGain();gain.gain.value=.12;src.connect(filter).connect(gain).connect(ctx.destination);src.start();await ctx.resume();audio={ctx,src,filter};}catch{message('Audio is not available.');$('sound').checked=false;}};
-$('share').onclick=async()=>{if(!state)return;try{await navigator.clipboard.writeText('BUTTERFLY EFFECT / '+state.day+'\n'+state.title+'\n'+state.ending+' · '+state.score+'/100\n'+state.history.map(x=>'ABC'[x]).join(' '));message('Result copied.');}catch{message('Clipboard unavailable.');}};
+$('share').onclick=async()=>{if(!state)return;try{await navigator.clipboard.writeText('BUTTERFLY EFFECT / '+state.day+'\n'+state.title+'\n'+state.ending+' · '+count(state.population.alive)+'/'+count(state.population.initial)+' survived\n'+state.history.map(x=>'ABC'[x]).join(' '));message('Result copied.');}catch{message('Clipboard unavailable.');}};
 init3D();load();

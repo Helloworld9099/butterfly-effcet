@@ -17,12 +17,12 @@ async function launch(day,port){
 async function stop(){if(server){const s=server;server=null;if(s.exitCode===null){const exit=new Promise(resolve=>s.once('exit',resolve));s.kill('SIGTERM');await exit;}}}
 async function ready(page,theme){
  await page.waitForFunction(t=>{const d=window.__butterflyDiagnostics?.();return d?.theme===t&&d.triangles>1000;},theme,{timeout:40000});
- const d=await page.evaluate(()=>window.__butterflyDiagnostics());assert.ok(d.triangles>1000);return d;
+ const d=await page.evaluate(()=>window.__butterflyDiagnostics());assert.ok(d.triangles>1000);assert.equal(d.near,.1);assert.equal(d.far,700);assert.ok(d.visibleMarkers>0,'at least one visible world marker');return d;
 }
 async function run(base,theme,variant,viewport){
  const context=await browser.newContext({viewport,reducedMotion:'reduce'});const page=await context.newPage();
  page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR',e.stack);});page.on('console',m=>{if(['error','warning'].includes(m.type()))console.log('BROWSER',m.text());});await page.goto(base);
- let first;try{first=await ready(page,theme);}catch(e){console.error(await page.evaluate(()=>({diagnostics:window.__butterflyDiagnostics?.(),scene:document.querySelector('#scene').innerText})));await page.screenshot({path:output+'/failure-'+theme+'.png'});throw e;}assert.equal(await page.locator('#edition,#stage,.worldinfo').count(),0);assert.equal(await page.locator('#choices .choice').count(),3);
+ let first;try{first=await ready(page,theme);}catch(e){console.error(await page.evaluate(()=>({diagnostics:window.__butterflyDiagnostics?.(),scene:document.querySelector('#scene').innerText})));await page.screenshot({path:output+'/failure-'+theme+'.png'});throw e;}assert.equal(await page.locator('#edition,#stage,.worldinfo,#stats,progress').count(),0);assert.ok((await page.locator('#populationCount').textContent()).match(/^[\d,]+$/));assert.equal(await page.locator('#choices .choice').count(),3);
  if(variant===0){
   await page.screenshot({path:output+'/'+theme+'-'+viewport.width+'-before.png'});
   await page.locator('#fieldnotes summary').click();await page.locator('#places button').first().click();assert.equal(await page.locator('#inspectCard').isVisible(),true);await page.locator('#closeInspect').click();
@@ -37,7 +37,7 @@ async function run(base,theme,variant,viewport){
  }
  await page.waitForFunction(()=>document.querySelector('#progress').textContent.includes('RESOLVED'));
  assert.equal(await page.locator('#commit').isVisible(),false);
- const persisted=await context.request.get(base+'/api/daily');const data=await persisted.json();assert.equal(data.complete,true);assert.equal(data.history.length,6);
+ const persisted=await context.request.get(base+'/api/daily');const data=await persisted.json();assert.equal(data.complete,true);assert.equal(data.history.length,6);assert.equal(await page.locator('#populationCount').textContent(),data.population.alive.toLocaleString('en-US'));assert.ok(data.population.alive<=data.population.initial);
  const duplicate=await context.request.post(base+'/api/choice',{data:{day:data.day,step:0,choice:1}});assert.equal(duplicate.status(),409);
  const d=await page.evaluate(()=>window.__butterflyDiagnostics());for(let i=0;i<6;i++)assert.equal(d.features[EFFECTS[theme][i][variant]],true);
  if(variant===0){await page.screenshot({path:output+'/'+theme+'-'+viewport.width+'-after.png'});}

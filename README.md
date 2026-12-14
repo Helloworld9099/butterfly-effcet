@@ -15,3 +15,7 @@ Connect a **private** Vercel Blob store and set `BLOB_READ_WRITE_TOKEN` via the 
 `public/engine.mjs` is the authoritative deterministic choice engine. `public/branches.mjs` supplies conditional events with date-versioned rules. `public/world-state.mjs` maps saved choice indices to persistent visual events and inspection locations. `src/models.mjs`, `src/land.mjs`, `src/orbit.mjs`, and `src/world.mjs` implement procedural geometry, world activity, visual consequences, orbit/pan/zoom and inspection. `npm run assets` bundles Three.js locally into `public/world.bundle.js`. No CDN assets are needed. The UI still works if WebGL is unavailable. The graphics and audio controls are optional.
 
 Version 2 rules apply to daily dates on and after 2026-12-15 UTC. Existing daily histories retain their original decision semantics. The two daily worlds still rotate; additional authored worlds and more advanced assets are next.
+
+## Population survival
+
+The HUD and ending report display people remaining, not resource bars. The fictional starting populations are 1,200 for the river city, 120 for the orbital station, and 240 for the tutorial. The deterministic engine deducts lives from the currently surviving population based on scenario-specific hazards, hidden resource values and earlier choices. Losses are permanent within a run; survival percentage is the only score. The new score is derived from existing saved choice histories without resetting them. These are game-balancing rules, not real-world risk estimates.
