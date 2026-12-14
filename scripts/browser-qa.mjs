@@ -10,11 +10,11 @@ async function launch(day,port){server=spawn(process.execPath,['server.mjs'],{en
 async function stop(){if(server){const s=server;server=null;if(s.exitCode===null){const done=new Promise(r=>s.once('exit',r));s.kill('SIGTERM');await done;}}}
 async function open(base,viewport,motion='reduce'){const ctx=await browser.newContext({viewport,reducedMotion:motion}),page=await ctx.newPage();page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR',e.stack);});await page.goto(base);return {ctx,page};}
 async function ready(page,theme){await page.waitForFunction(t=>{const d=window.__butterflyDiagnostics?.();return d?.theme===t&&d.triangles>1000;},theme,{timeout:40000});return page.evaluate(()=>window.__butterflyDiagnostics());}
-async function setPlan(page,plan){for(let i=0;i<plan.length;i++){const card=page.locator('.taskCard').nth(i);await card.locator('select').nth(0).selectOption(String(plan[i].choice));await card.locator('select').nth(1).selectOption(String(plan[i].start));}}
+async function setPlan(page,plan){for(let i=0;i<plan.length;i++){await page.getByRole('combobox',{name:'Jump to decision'}).selectOption(String(i));const card=page.locator('.taskCard:visible');await card.locator('.orderChoice').nth(plan[i].choice).click();await card.locator('select').selectOption(String(plan[i].start));}}
 async function strategy(base,w,index){
  const viewport=index%2?{width:390,height:844}:{width:1440,height:900};const {ctx,page}=await open(base,viewport,index===0?'no-preference':'reduce');
  try{
-  const d=await ready(page,w.theme);assert.equal(d.observations,13);assert.equal(await page.locator('.taskCard').count(),10);
+  const d=await ready(page,w.theme);assert.equal(d.observations,13);assert.equal(await page.locator('.taskCard').count(),10);assert.equal(await page.locator('.taskCard:visible').count(),1);assert.equal(await page.locator('.taskCard:visible .orderChoice').count(),3);
   assert.equal(await page.locator('.choiceHint,#markers,.pin').count(),0);
   assert.equal(await page.locator('#commit').isDisabled(),true);
   assert.equal((await ctx.request.get(base+'/api/optimal')).status(),403);
@@ -25,8 +25,8 @@ async function strategy(base,w,index){
   const best=optimalStrategy(w),bad=best.plan.map(a=>({...a,start:0}));
   assert.equal((await ctx.request.post(base+'/api/plan',{data:{day:w.day,plan:bad}})).status(),400);
   const plan=index%2?best.plan.map((a,i)=>({...a,start:before.strategy.horizon-a.start-before.strategy.tasks[i].options[a.choice].duration})):best.plan;
-  await setPlan(page,plan);assert.equal(await page.locator('#commit').isEnabled(),true);
-  if(index===0){await page.reload();await ready(page,w.theme);await page.waitForFunction(()=>!document.querySelector('#commit').disabled);assert.equal(await page.locator('.taskCard').first().locator('select').nth(1).inputValue(),String(plan[0].start));}
+  await setPlan(page,plan);assert.equal(await page.locator('#commit').isEnabled(),true);await page.getByRole('button',{name:'Next decision',exact:true}).click();assert.equal(await page.getByRole('combobox',{name:'Jump to decision'}).inputValue(),'0');assert.equal(await page.locator('.taskCard:visible select').inputValue(),String(plan[0].start));assert.equal(await page.locator('.taskCard:visible .orderChoice').nth(plan[0].choice).getAttribute('aria-pressed'),'true');await page.getByRole('button',{name:'Previous decision',exact:true}).click();assert.equal(await page.getByRole('combobox',{name:'Jump to decision'}).inputValue(),String(plan.length-1));await page.locator('.orderRow').first().click();const picked=Number(await page.getByRole('combobox',{name:'Jump to decision'}).inputValue());assert.equal(plan[picked].start,Math.min(...plan.map(a=>a.start)));assert.equal(await page.locator('.taskCard:visible select').inputValue(),String(plan[picked].start));const shift=page.locator('.taskCard:visible .scheduleShift').nth(1);if(await shift.isEnabled()){await shift.click();assert.equal(await page.locator('.taskCard:visible select').inputValue(),String(plan[picked].start+1));await page.locator('.taskCard:visible .scheduleShift').first().click();assert.equal(await page.locator('.taskCard:visible select').inputValue(),String(plan[picked].start));}assert.equal(await page.locator('#commit').isEnabled(),true);
+  if(index===0){await page.reload();await ready(page,w.theme);await page.waitForFunction(()=>!document.querySelector('#commit').disabled);assert.equal(await page.locator('.taskCard').first().locator('select').inputValue(),String(plan[0].start));}
   await page.screenshot({path:output+'/'+w.id+'-plan.png'});
   const response=page.waitForResponse(r=>r.url().endsWith('/api/plan')&&r.request().method()==='POST');await page.locator('#commit').click();assert.equal((await response).status(),200);
   if(index===0){
@@ -49,7 +49,7 @@ async function strategy(base,w,index){
 }
 try{
  let base=await launch('2026-12-14',3081);
- const {ctx,page}=await open(base,{width:390,height:844});await ready(page,'river');assert.equal(await page.locator('#choices .choice').count(),3);assert.equal(await page.locator('.choiceHint').count(),0);assert.equal(await page.evaluate(()=>window.__butterflyDiagnostics().observations),4);
+ const {ctx,page}=await open(base,{width:390,height:844});await ready(page,'river');assert.equal(await page.locator('#choices .choice').count(),3);for(const copy of ['Confirmed daily decisions cannot be undone.','One world / one chance','Save as many lives as possible.','Inspect the surroundings before you decide.'])assert.ok(!(await page.locator('body').innerText()).includes(copy));assert.equal(await page.locator('.choiceHint').count(),0);assert.equal(await page.evaluate(()=>window.__butterflyDiagnostics().observations),4);
  await page.locator('#fieldnotes summary').click();await page.locator('#places button').first().click();assert.match(await page.locator('#inspectText').textContent(),/Reeds hold pools/);await page.locator('#closeInspect').click();
  // Old edition is still an irreversible sequence and has no scheduling API.
  const r=await ctx.request.post(base+'/api/choice',{data:{day:'2026-12-14',step:0,choice:0}});assert.equal(r.status(),200);await page.reload();await ready(page,'river');assert.equal((await (await ctx.request.get(base+'/api/daily')).json()).history.length,1);

@@ -24,3 +24,6 @@ Validated all seven exact solution witnesses against the implemented strategy en
 
 ## Multi-day minimum-damage balance
 New unreleased daily editions now span 7–30 simulated days, with explicit half-day work durations, fixed forecast dates, scenario-specific unavoidable impacts and a best-achievable population below 100%. The tutorial spans 7 days. New optimal schedules must reach the theoretical survivor upper bound (initial minus unavoidable impacts). Historical December 14 stays unchanged. Draft keys versioned to avoid interpreting old hours as half-days. UI displays dates/durations in days and separates unavoidable and additional losses; empty replay intervals are accelerated. Browser and deployment verification are separate from mathematical checks.
+
+## City management planner
+Removed requested instructional/footer copy from historical daily UI. Multi-day planner now shows one decision location at a time with wraparound previous/next, direct jump, visible three choices, half-day adjustment controls, clickable chronological schedule and map focus. Revisions update the same draft; no simulation or scoring change. Added browser assertions for navigation, editing, order selection, draft reload, and removed copy. Historical daily remains sequential to preserve attempts.

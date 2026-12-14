@@ -45,3 +45,5 @@ Starting December 15 UTC, plan all ten three-option interventions across a fixed
 The optimum is certified by a server-side schedule that reaches the mathematical upper bound of starting population minus unavoidable impacts. Other schedules may tie. No exhaustive scheduling-space search is claimed. These are fictional balancing parameters, not estimates of real disaster deaths.
 
 The calendar is finite, December 15–21. Crisis length does not affect the real-world daily release frequency. Environmental clues remain observational and exact casualties are revealed only after submission.
+
+The planning interface is a city-management desk: cycle through decision locations or jump directly to one, select one of three actions, assign or shift its start day, and select a scheduled order to revise it. The map follows selected locations without revealing clue text automatically. All draft orders remain editable until the single submission; the schedule is sorted chronologically. Historical sequential editions retain their saved rules.

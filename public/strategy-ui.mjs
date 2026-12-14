@@ -28,34 +28,76 @@ export function mountStrategy(panel,state,plan,hooks){
   for(const event of state.events)log.append(eventCard(event));
   panel.append(log);return;
  }
- panel.append(el('p','CRISIS PLANNING','kicker'),el('h2','Plan the next '+spec.days+' days'),el('p',state.intro,'strategyIntro'),el('p','Inspect the world. Choose one action at every site and decide when it begins. Two crews can work at once. Schedule work in half-day increments from Day 0. Benefits arrive when work finishes. Some damage is beyond your control; minimize further losses. The clock starts only when you submit.','strategyInstructions'));
- const forecast=el('details',undefined,'forecast');forecast.open=false;forecast.append(el('summary','Crisis forecast'));
- for(const task of spec.tasks){const row=el('div',undefined,'forecastRow');row.append(el('time',dayLabel(task.deadline)),el('span',task.question),button('Inspect',()=>hooks.inspect('report-'+task.id),'smallAction'));forecast.append(row);}
- panel.append(forecast);
- const resources=el('details',undefined,'forecast');resources.append(el('summary','Inspect infrastructure & reserves'));
- for(const o of state.observations.filter(o=>o.id.startsWith('system-')))resources.append(button(o.title,()=>hooks.inspect(o.id),'inspectResource'));
- panel.append(resources);
- const timeline=el('section',undefined,'planningTimeline');timeline.append(el('h3','Crew schedule'));const chart=el('div');timeline.append(chart);
+ panel.append(el('p','CITY MANAGEMENT','kicker'),el('h2',spec.days+'-day response plan'));
+ const timeline=el('section',undefined,'planningTimeline');timeline.append(el('h3','Crew schedule · 2 available'));const chart=el('div');timeline.append(chart);
  const status=el('p',undefined,'scheduleStatus');status.setAttribute('aria-live','polite');timeline.append(status);panel.append(timeline);
+ const navigation=el('nav',undefined,'decisionNavigation');navigation.setAttribute('aria-label','Decision locations');
+ const previous=button('←',()=>go(active-1),'decisionArrow'),next=button('→',()=>go(active+1),'decisionArrow');
+ previous.setAttribute('aria-label','Previous decision');next.setAttribute('aria-label','Next decision');
+ const location=el('select');location.setAttribute('aria-label','Jump to decision');navigation.append(previous,location,next);panel.append(navigation);
  const cards=el('div',undefined,'taskCards');panel.append(cards);
- const drafts=plan.map(a=>a?{...a}:{choice:null,start:null});
- const refresh=()=>{
+ const drafts=plan.map(a=>a?{...a}:{choice:null,start:null}),cardList=[],optionList=[];
+ let active=0;
+ function go(index,move=true){
+  active=(index+spec.tasks.length)%spec.tasks.length;
+  cardList.forEach((card,i)=>{card.hidden=i!==active;});
+  location.value=String(active);
+  if(move)hooks.visit?.(spec.tasks[active].site);
+ }
+ location.onchange=()=>go(Number(location.value));
+ const agenda=el('details',undefined,'forecast agenda');agenda.open=true;agenda.append(el('summary','Scheduled orders'));
+ const agendaList=el('div',undefined,'orderList');agenda.append(agendaList);
+ function refresh(){
   const candidate=drafts.map(a=>a.choice===null||a.start===null?null:{choice:a.choice,start:a.start});
   for(let i=0;i<plan.length;i++)plan[i]=candidate[i];
-  const c=planCheck(spec,plan,true);chart.replaceChildren();renderTimeline(chart,spec,plan);
+  const c=planCheck(spec,plan,true);chart.replaceChildren();renderTimeline(chart,spec,plan,i=>go(i));
   status.textContent=(c.count??plan.filter(Boolean).length)+' / '+plan.length+' scheduled · '+(c.ok?'Ready to submit':c.error);
-  status.classList.toggle('invalid',c.occupancy.some(n=>n>spec.crews));hooks.changed(c.ok,plan);
- };
- for(const task of spec.tasks){
-  const i=task.id,card=el('section',undefined,'taskCard'),heading=el('div',undefined,'taskHeading');heading.append(el('span',task.location),el('time','Forecast '+dayLabel(task.deadline)));card.append(heading,el('h3',task.question),button('Inspect local evidence',()=>hooks.inspect('report-'+i),'smallAction'));
-  const choice=el('select');choice.setAttribute('aria-label',task.location+' action');choice.append(new Option('Choose an action',''));for(let c=0;c<3;c++){const o=task.options[c];choice.append(new Option(o.title+' · '+dayDuration(o.duration),String(c)));}choice.value=drafts[i].choice===null?'':String(drafts[i].choice);
-  const start=el('select');start.setAttribute('aria-label',task.location+' start day');
-  const populate=()=>{start.replaceChildren(new Option('Start day',''));const duration=drafts[i].choice===null?1:task.options[drafts[i].choice].duration;for(let t=0;t<=spec.horizon-duration;t++)start.append(new Option(dayLabel(t)+' → '+dayLabel(t+duration),String(t)));if(drafts[i].start!==null&&drafts[i].start>spec.horizon-duration)drafts[i].start=null;start.value=drafts[i].start===null?'':String(drafts[i].start);start.disabled=drafts[i].choice===null;};
-  choice.onchange=()=>{drafts[i].choice=choice.value===''?null:Number(choice.value);populate();refresh();};
-  start.onchange=()=>{drafts[i].start=start.value===''?null:Number(start.value);refresh();};
-  populate();const row=el('div',undefined,'taskFields');row.append(choice,start);card.append(row);cards.append(card);
+  status.classList.toggle('invalid',!c.ok&&c.occupancy.some(n=>n>spec.crews));
+  optionList.forEach((o,i)=>{o.textContent=(i+1)+' / '+spec.tasks.length+' · '+spec.tasks[i].location+(plan[i]?' ✓':'');});
+  agendaList.replaceChildren();
+  const orders=plan.map((a,i)=>a?{...a,i}:null).filter(Boolean).sort((a,b)=>a.start-b.start||a.i-b.i);
+  if(!orders.length)agendaList.append(el('p','No orders scheduled.','strategyInstructions'));
+  for(const a of orders){const task=spec.tasks[a.i],end=a.start+task.options[a.choice].duration,b=button('',()=>go(a.i),'orderRow');b.append(el('time',dayLabel(a.start)+'–'+dayLabel(end)),el('span',task.options[a.choice].title),el('span','↗','orderEdit'));agendaList.append(b);}
+  hooks.changed(c.ok,plan);
  }
- refresh();
+ for(const task of spec.tasks){
+  const i=task.id,card=el('section',undefined,'taskCard'),heading=el('div',undefined,'taskHeading');
+  heading.append(el('span',task.location),el('time','Forecast '+dayLabel(task.deadline)));
+  card.append(heading,el('h3',task.question),button('Inspect local evidence',()=>hooks.inspect('report-'+i),'smallAction'));
+  const options=el('div',undefined,'orderChoices');options.setAttribute('role','group');options.setAttribute('aria-label',task.location+' action');
+  const start=el('select');start.setAttribute('aria-label',task.location+' start day');
+  const earlier=button('−½ day',()=>shift(-1),'scheduleShift'),later=button('+½ day',()=>shift(1),'scheduleShift');
+  const timeRow=el('div',undefined,'taskFields');
+  const finish=el('p',undefined,'orderTiming');
+  const clear=button('Clear order',()=>{drafts[i]={choice:null,start:null};populate();refresh();},'smallAction clearOrder');
+  const buttons=task.options.map((o,c)=>{const b=button('',()=>{drafts[i].choice=c;populate();refresh();},'orderChoice');b.dataset.choice=String(c);b.append(el('span',o.title),el('small',dayDuration(o.duration)));options.append(b);return b;});
+  function syncTime(){
+   const a=drafts[i],duration=a.choice===null?0:task.options[a.choice].duration;
+   earlier.disabled=a.start===null||a.start===0;later.disabled=a.start===null||a.start+duration>=spec.horizon;
+   finish.textContent=a.choice===null?'Choose an action.':a.start===null?'Assign a start day.':dayLabel(a.start)+' → '+dayLabel(a.start+duration);
+   clear.hidden=a.choice===null&&a.start===null;
+  }
+  function populate(){
+   const a=drafts[i];buttons.forEach((b,c)=>b.setAttribute('aria-pressed',String(a.choice===c)));
+   start.replaceChildren(new Option('Start day',''));
+   const duration=a.choice===null?1:task.options[a.choice].duration;
+   for(let t=0;t<=spec.horizon-duration;t++)start.append(new Option(dayLabel(t)+' → '+dayLabel(t+duration),String(t)));
+   if(a.start!==null&&a.start>spec.horizon-duration)a.start=null;
+   start.value=a.start===null?'':String(a.start);start.disabled=a.choice===null;syncTime();
+  }
+  function shift(delta){const a=drafts[i];if(a.choice===null||a.start===null)return;a.start=Math.max(0,Math.min(spec.horizon-task.options[a.choice].duration,a.start+delta));start.value=String(a.start);syncTime();refresh();}
+  start.onchange=()=>{drafts[i].start=start.value===''?null:Number(start.value);syncTime();refresh();};
+  const shiftRow=el('div',undefined,'scheduleShifts');shiftRow.append(earlier,later);
+  timeRow.append(start,shiftRow,finish,clear);card.append(options,timeRow);cards.append(card);cardList.push(card);
+  const option=new Option(task.location,String(i));location.append(option);optionList.push(option);populate();
+ }
+ panel.append(agenda);
+ const resources=el('details',undefined,'forecast');resources.append(el('summary','Infrastructure & reserves'));
+ for(const o of state.observations.filter(o=>o.id.startsWith('system-')))resources.append(button(o.title,()=>hooks.inspect(o.id),'inspectResource'));
+ panel.append(resources);
+ const forecast=el('details',undefined,'forecast');forecast.append(el('summary','Crisis forecast'));
+ for(const task of spec.tasks){const row=el('div',undefined,'forecastRow');row.append(el('time',dayLabel(task.deadline)),el('span',task.question),button('View',()=>go(task.id),'smallAction'));forecast.append(row);}
+ panel.append(forecast);go(0,false);refresh();
 }
 export function eventCard(e){
  const row=el('div',undefined,'strategyEvent '+e.type);row.append(el('span',dayLabel(e.time)+' · '+({start:'WORK STARTED',finish:'WORK COMPLETED',hazard:'CRISIS EVENT'}[e.type]),'kicker'),el('strong',e.choice),el('p',e.effect));
@@ -64,17 +106,17 @@ export function eventCard(e){
  if(e.unfinished&&e.lost)row.append(el('small','Related work was not ready until '+dayLabel(e.unfinished.end)+'.'));
  return row;
 }
-export function renderTimeline(host,spec,plan){
+export function renderTimeline(host,spec,plan,onSelect){
  const wrap=el('div',undefined,'timelineWrap'),grid=el('div',undefined,'timelineGrid');grid.style.setProperty('--slots',spec.horizon);
  const ticks=el('div',undefined,'timeTicks'),interval=spec.days<=10?4:spec.days<=21?8:12;for(let t=0;t<=spec.horizon;t++){if(t!==0&&t!==spec.horizon&&(t%interval!==0||spec.horizon-t<interval/2))continue;const mark=el('span',shortDay(t));mark.style.left=(t/spec.horizon*100)+'%';ticks.append(mark);}grid.append(ticks);
  const sorted=plan.map((a,i)=>a?{...a,i,end:a.start+spec.tasks[i].options[a.choice].duration}:null).filter(Boolean).sort((a,b)=>a.start-b.start||a.i-b.i);
  const lanes=[[],[]],overflow=[];for(const a of sorted){const lane=lanes.find(l=>!l.length||l.at(-1).end<=a.start);(lane||overflow).push(a);}
  for(let j=0;j<lanes.length;j++){
   const track=el('div',undefined,'crewTrack');track.setAttribute('aria-label','Crew '+(j+1));
-  for(const a of lanes[j]){const bar=el('span',spec.tasks[a.i].location,'crewBar');bar.style.left=(a.start/spec.horizon*100)+'%';bar.style.width=((a.end-a.start)/spec.horizon*100)+'%';bar.title=spec.tasks[a.i].options[a.choice].title+' · '+dayLabel(a.start)+'–'+dayLabel(a.end);track.append(bar);}
+  for(const a of lanes[j]){const bar=onSelect?button(spec.tasks[a.i].location,()=>onSelect(a.i),'crewBar'):el('span',spec.tasks[a.i].location,'crewBar');bar.style.left=(a.start/spec.horizon*100)+'%';bar.style.width=((a.end-a.start)/spec.horizon*100)+'%';bar.title=spec.tasks[a.i].options[a.choice].title+' · '+dayLabel(a.start)+'–'+dayLabel(a.end);track.append(bar);}
   grid.append(track);
  }
- const conflicts=el('div',undefined,'conflictTrack');for(const a of overflow){const bar=el('span','Conflict','crewBar conflict');bar.style.left=(a.start/spec.horizon*100)+'%';bar.style.width=((a.end-a.start)/spec.horizon*100)+'%';bar.title=spec.tasks[a.i].location;conflicts.append(bar);}if(overflow.length)grid.append(conflicts);
+ const conflicts=el('div',undefined,'conflictTrack');for(const a of overflow){const bar=onSelect?button('Conflict',()=>onSelect(a.i),'crewBar conflict'):el('span','Conflict','crewBar conflict');bar.style.left=(a.start/spec.horizon*100)+'%';bar.style.width=((a.end-a.start)/spec.horizon*100)+'%';bar.title=spec.tasks[a.i].location;conflicts.append(bar);}if(overflow.length)grid.append(conflicts);
  const events=el('div',undefined,'forecastTrack');for(const task of spec.tasks){const mark=el('span','◆');mark.style.left=(task.deadline/spec.horizon*100)+'%';mark.title=dayLabel(task.deadline)+' '+task.question;events.append(mark);}grid.append(events);wrap.append(grid);host.append(wrap);
 }
 export function mountReplay(panel,state,hooks){
