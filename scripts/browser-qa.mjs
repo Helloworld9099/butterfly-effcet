@@ -8,6 +8,7 @@ import {EFFECTS,decisionLocation} from '../public/world-state.mjs';
 const scratch=await mkdtemp(join(tmpdir(),'butterfly-qa-'));const output='qa-screenshots';await mkdir(output,{recursive:true});
 const browser=await chromium.launch({headless:true,args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
 const errors=[];let server;
+function assertPosition(actual,expected){assert.equal(actual.length,3);assert.ok(actual.every((n,i)=>Number.isFinite(n)&&Math.abs(n-expected[i])<1e-6),`Unexpected camera target ${actual}; expected ${expected}`);}
 async function launch(day,port){
  server=spawn(process.execPath,['server.mjs'],{env:{...process.env,VERCEL:'',BLOB_READ_WRITE_TOKEN:'',NODE_ENV:'test',BUTTERFLY_TEST_DAY:day,DB_PATH:join(scratch,day+'.sqlite'),PORT:String(port)},stdio:'inherit'});
  const base='http://127.0.0.1:'+port;
@@ -22,7 +23,7 @@ async function ready(page,theme){
 async function run(base,theme,variant,viewport){
  const context=await browser.newContext({viewport,reducedMotion:'reduce'});const page=await context.newPage();
  page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR',e.stack);});page.on('console',m=>{if(['error','warning'].includes(m.type()))console.log('BROWSER',m.text());});await page.goto(base);
- let first;try{first=await ready(page,theme);}catch(e){console.error(await page.evaluate(()=>({diagnostics:window.__butterflyDiagnostics?.(),scene:document.querySelector('#scene').innerText})));await page.screenshot({path:output+'/failure-'+theme+'.png'});throw e;}assert.equal(await page.locator('#edition,#stage,.worldinfo,#stats,progress').count(),0);assert.ok((await page.locator('#populationCount').textContent()).match(/^[\d,]+$/));assert.equal(await page.locator('#choices .choice').count(),3);assert.deepEqual(first.target,decisionLocation(theme,0).pos);
+ let first;try{first=await ready(page,theme);}catch(e){console.error(await page.evaluate(()=>({diagnostics:window.__butterflyDiagnostics?.(),scene:document.querySelector('#scene').innerText})));await page.screenshot({path:output+'/failure-'+theme+'.png'});throw e;}assert.equal(await page.locator('#edition,#stage,.worldinfo,#stats,progress').count(),0);assert.ok((await page.locator('#populationCount').textContent()).match(/^[\d,]+$/));assert.equal(await page.locator('#choices .choice').count(),3);assertPosition(first.target,decisionLocation(theme,0).pos);
  if(variant===0){
   await page.screenshot({path:output+'/'+theme+'-'+viewport.width+'-before.png'});
   await page.locator('#fieldnotes summary').click();await page.locator('#places button').first().click();assert.equal(await page.locator('#inspectCard').isVisible(),true);await page.locator('#closeInspect').click();
@@ -34,7 +35,7 @@ async function run(base,theme,variant,viewport){
   await page.locator('#commit').click();assert.equal((await response).status(),200);
   await page.waitForFunction(({id,n})=>{const d=window.__butterflyDiagnostics?.();return d?.history.length===n&&d.features?.[id]===true;},{id:EFFECTS[theme][step][variant],n:step+1});
   await page.waitForFunction(()=>window.__butterflyDiagnostics?.().phase==='idle');
-  if(step<5){const at=await page.evaluate(()=>window.__butterflyDiagnostics().target);assert.deepEqual(at,decisionLocation(theme,step+1).pos);}
+  if(step<5){const at=await page.evaluate(()=>window.__butterflyDiagnostics().target);assertPosition(at,decisionLocation(theme,step+1).pos);}
   if(step===1){const before=await page.evaluate(()=>window.__butterflyDiagnostics().history);await page.reload();await ready(page,theme);assert.deepEqual(await page.evaluate(()=>window.__butterflyDiagnostics().history),before);}
  }
  await page.waitForFunction(()=>document.querySelector('#progress').textContent.includes('RESOLVED'));
@@ -50,7 +51,7 @@ async function run(base,theme,variant,viewport){
 async function cinematic(base,theme,viewport){
  const ctx=await browser.newContext({viewport,reducedMotion:'no-preference'}),page=await ctx.newPage();
  page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR',e.stack);});await page.goto(base);const first=await ready(page,theme);
- assert.deepEqual(first.target,decisionLocation(theme,0).pos);
+ assertPosition(first.target,decisionLocation(theme,0).pos);
  await page.screenshot({path:output+'/'+theme+'-journey-start.png'});
  await page.locator('#choices .choice').first().click();await page.locator('#commit').click();
  await page.waitForFunction(()=>window.__butterflyDiagnostics?.().phase==='rise');assert.equal(await page.locator('#commit').isDisabled(),true);
@@ -60,13 +61,13 @@ async function cinematic(base,theme,viewport){
  await page.screenshot({path:output+'/'+theme+'-journey-overview.png'});
  await page.waitForFunction(()=>window.__butterflyDiagnostics?.().phase==='descend');
  await page.waitForFunction(()=>window.__butterflyDiagnostics?.().phase==='idle'&&document.querySelector('#progress').textContent.includes('2 /'));
- assert.deepEqual(await page.evaluate(()=>window.__butterflyDiagnostics().target),decisionLocation(theme,1).pos);
+ assertPosition(await page.evaluate(()=>window.__butterflyDiagnostics().target),decisionLocation(theme,1).pos);
  await page.screenshot({path:output+'/'+theme+'-journey-arrival.png'});
  await page.locator('#choices .choice').nth(1).click();await page.locator('#commit').click();await page.waitForFunction(()=>window.__butterflyDiagnostics?.().phase==='rise');
  await page.locator('#skip').click();
  await page.waitForFunction(()=>window.__butterflyDiagnostics?.().phase==='idle'&&document.querySelector('#progress').textContent.includes('3 /'));
- assert.deepEqual(await page.evaluate(()=>window.__butterflyDiagnostics().target),decisionLocation(theme,2).pos);
- await page.reload();await ready(page,theme);assert.deepEqual(await page.evaluate(()=>window.__butterflyDiagnostics().target),decisionLocation(theme,2).pos);
+ assertPosition(await page.evaluate(()=>window.__butterflyDiagnostics().target),decisionLocation(theme,2).pos);
+ await page.reload();await ready(page,theme);assertPosition(await page.evaluate(()=>window.__butterflyDiagnostics().target),decisionLocation(theme,2).pos);
  assert.equal(await page.locator('.pin,#markers,#steps').count(),0);
  console.log(theme+' cinematic lift, overview, descent, skip and resume passed');await ctx.close();
 }
