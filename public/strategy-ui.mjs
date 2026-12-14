@@ -28,8 +28,8 @@ export function mountStrategy(panel,state,plan,hooks){
   for(const event of state.events)log.append(eventCard(event));
   panel.append(log);return;
  }
- panel.append(el('p','CRISIS PLANNING','kicker'),el('h2','Plan the next '+spec.horizon+' hours'),el('p',state.intro,'strategyIntro'),el('p','Inspect the world. Choose one action at every site and decide when it begins. Two crews can work at once. The clock starts only when you submit.','strategyInstructions'));
- const forecast=el('details',undefined,'forecast');forecast.open=true;forecast.append(el('summary','Crisis forecast'));
+ panel.append(el('p','CRISIS PLANNING','kicker'),el('h2','Plan the next '+spec.horizon+' hours'),el('p',state.intro,'strategyIntro'),el('p','Inspect the world. Choose one action at every site and decide when it begins. Two crews can work at once. Work can be prepared before a forecast event. Its benefits arrive at completion. The clock starts only when you submit.','strategyInstructions'));
+ const forecast=el('details',undefined,'forecast');forecast.open=false;forecast.append(el('summary','Crisis forecast'));
  for(const task of spec.tasks){const row=el('div',undefined,'forecastRow');row.append(el('time',hour(task.deadline)),el('span',task.question),button('Inspect',()=>hooks.inspect('report-'+task.id),'smallAction'));forecast.append(row);}
  panel.append(forecast);
  const resources=el('details',undefined,'forecast');resources.append(el('summary','Inspect infrastructure & reserves'));
@@ -44,7 +44,7 @@ export function mountStrategy(panel,state,plan,hooks){
   for(let i=0;i<plan.length;i++)plan[i]=candidate[i];
   const c=planCheck(spec,plan,true);chart.replaceChildren();renderTimeline(chart,spec,plan);
   status.textContent=(c.count??plan.filter(Boolean).length)+' / '+plan.length+' scheduled · '+(c.ok?'Ready to submit':c.error);
-  status.classList.toggle('invalid',c.occupancy.some(n=>n>spec.crews));hooks.changed(c.ok);
+  status.classList.toggle('invalid',c.occupancy.some(n=>n>spec.crews));hooks.changed(c.ok,plan);
  };
  for(const task of spec.tasks){
   const i=task.id,card=el('section',undefined,'taskCard'),heading=el('div',undefined,'taskHeading');heading.append(el('span',task.location),el('time','Forecast '+hour(task.deadline)));card.append(heading,el('h3',task.question),button('Inspect local evidence',()=>hooks.inspect('report-'+i),'smallAction'));

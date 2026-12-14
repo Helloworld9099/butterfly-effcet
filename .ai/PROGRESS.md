@@ -19,3 +19,5 @@ Added pre-choice field intelligence, actual resource tradeoffs and risk warnings
 
 ## Timed strategy redesign
 New strategy engine, scheduling UI, immutable full-plan storage, hourly playback, fixed hazard forecast, two crews, duration-based completion and resource use, and full-survival solution witnesses for seven authored worlds. Legacy daily editions remain unchanged for saved attempts. Added inspectable in-world reports, dials and racks, removed numerical per-option recommendations. Practice now uses the same planning mechanic on a shorter horizon. Need browser visual verification and further balance playtesting; calendar remains finite through December 21.
+
+Validated all seven exact solution witnesses against the implemented strategy engine; reversing their schedules produces losses in each world. Added portable heater/field shelter duration adjustments to eliminate two dominated polar choices. New browser suite exercises strategy planning, immutable commit, replay, optimal result, tutorial and legacy compatibility. Actual new browser results remain to be checked.

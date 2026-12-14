@@ -116,7 +116,7 @@ function setSettings(open){$('settings').hidden=!open;$('settingsToggle').setAtt
 $('settingsToggle').onclick=()=>setSettings($('settings').hidden);
 function syncFullscreen(){const active=document.fullscreenElement===$('viewport');$('full').setAttribute('aria-label',active?'Exit fullscreen':'Fullscreen world');$('full').title=active?'Exit fullscreen':'Fullscreen world';$('full').textContent=active?'×':'⛶';}
 document.addEventListener('fullscreenchange',syncFullscreen);syncFullscreen();document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!$('settings').hidden){setSettings(false);$('settingsToggle').focus();e.preventDefault();}if(document.fullscreenElement){document.exitFullscreen().catch(()=>{});e.preventDefault();}else if(!$('inspectCard').hidden)closeInspection();});
-$('quality').onchange=()=>world?.quality($('quality').value);$('pause').checked=reduced;$('pause').onchange=()=>{world?.pause($('pause').checked);if($('pause').checked)world?.skip();};
+$('quality').onchange=()=>world?.quality($('quality').value);$('pause').checked=reduced;$('pause').onchange=()=>{world?.pause($('pause').checked);if($('pause').checked){world?.skip();if(replayControl){replayControl.skip=true;replayControl.paused=false;}}};
 let audio=null;
 $('sound').onchange=async()=>{try{if(!$('sound').checked){await audio?.ctx.close();audio=null;return;}const ctx=new AudioContext(),buffer=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate),data=buffer.getChannelData(0);let prev=0;for(let i=0;i<data.length;i++){prev=(prev+(Math.random()*2-1)*.045)*.98;data[i]=prev;}const src=ctx.createBufferSource();src.buffer=buffer;src.loop=true;const filter=ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=state?.theme==='space'?180:1250;const gain=ctx.createGain();gain.gain.value=.12;src.connect(filter).connect(gain).connect(ctx.destination);src.start();await ctx.resume();audio={ctx,src,filter};}catch{message('Audio is not available.');$('sound').checked=false;}};
 $('share').onclick=async()=>{if(!state)return;try{await navigator.clipboard.writeText('BUTTERFLY EFFECT / '+state.day+'\n'+state.title+'\n'+state.ending+' · '+count(state.population.alive)+'/'+count(state.population.initial)+' survived\n'+state.history.map(x=>'ABC'[x]).join(' '));message('Result copied.');}catch{message('Clipboard unavailable.');}};
@@ -142,9 +142,9 @@ function inspectObservation(id){
 }
 function renderStrategy(){
  document.body.classList.add('strategyMode');$('strategyPanel').hidden=false;$('mode').textContent=tutorial?'Daily world':'Tutorial';$('title').textContent=state.title;fillPopulation();$('inspectCard').hidden=true;setSettings(false);
- const key=state.day+':'+state.theme;if(!draftPlan||draftKey!==key){draftPlan=Array(state.total).fill(null);draftKey=key;}
+ const key=state.day+':'+state.theme;if(!draftPlan||draftKey!==key){draftPlan=Array(state.total).fill(null);draftKey=key;if(!tutorial&&!state.complete)try{const saved=JSON.parse(sessionStorage.getItem('be-plan:'+key)||'null');if(Array.isArray(saved)&&saved.length===state.total)draftPlan=saved;}catch{}}
  $('commit').hidden=state.complete;$('commit').disabled=true;$('commit').textContent='Submit plan & start crisis';$('share').hidden=!state.complete||tutorial;
- mountStrategy($('strategyPanel'),state,draftPlan,{inspect:inspectObservation,changed:ok=>{$('commit').disabled=!ok;},replay:()=>replayStrategy(state),retry:tutorial?()=>{draftPlan=null;state=practice();render();}:null,optimal:async()=>{if(tutorial)return solutionFor(tutorialWorld,PRACTICE_SOLUTION);const r=await fetch('/api/optimal',{cache:'no-store'}),s=await r.json();if(!r.ok)throw Error(s.error);return s;}});
+ mountStrategy($('strategyPanel'),state,draftPlan,{inspect:inspectObservation,changed:(ok,plan)=>{$('commit').disabled=!ok;if(!tutorial)try{sessionStorage.setItem('be-plan:'+key,JSON.stringify(plan));}catch{}},replay:()=>replayStrategy(state),retry:tutorial?()=>{draftPlan=null;state=practice();render();}:null,optimal:async()=>{if(tutorial)return solutionFor(tutorialWorld,PRACTICE_SOLUTION);const r=await fetch('/api/optimal',{cache:'no-store'}),s=await r.json();if(!r.ok)throw Error(s.error);return s;}});
  message(state.complete?(tutorial?'Practice · replay anytime':'Your one daily plan is complete. Return tomorrow.'):tutorial?'Practice · plan and retry freely.':'One daily attempt. The plan is locked after submission.');
  $('decisionScroll').scrollTop=0;applyWorld(state,false);
 }
@@ -153,7 +153,7 @@ async function submitStrategy(){
  try{
   if(tutorial)result=strategyView(tutorialWorld,'Practice',draftPlan);
   else{const r=await fetch('/api/plan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({day:state.day,plan:draftPlan})});result=await r.json();if(!r.ok)throw Error(result.error||'Unable to submit plan.');}
-  state=result;await replayStrategy(result,true);
+  if(!tutorial)try{sessionStorage.removeItem('be-plan:'+draftKey);}catch{}state=result;await replayStrategy(result,true);
  }catch(e){message(e.message);$('commit').disabled=false;}
  finally{busy=false;$('mode').disabled=false;}
 }

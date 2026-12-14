@@ -7,7 +7,10 @@ const WEIGHTS=[.28,.19,.20];
 export function strategyRules(w){
  if(w.id==='harvest')return {horizon:12,deadlines:[3,7,12],durations:[[4,2,1],[4,2,3],[2,4,3]],hazards:[{threshold:[60,0,40],cause:'water and power shortages',exposure:[0,0,0]},{threshold:[0,45,50],cause:'storm disruption',exposure:[0,0,0]},{threshold:[65,55,55],cause:'food shortages and hospital outages',exposure:[0,0,0]}]};
  const s=EXPEDITIONS[w.theme];if(!s||w.steps.length!==10)throw Error('Unsupported strategy world');
- return {horizon:24,deadlines:[3,5,7,9,11,13,16,19,21,24],durations:s.effects.map(row=>row.map(o=>DURATIONS[o.kind])),hazards:w.hazards};
+ const durations=s.effects.map(row=>row.map(o=>DURATIONS[o.kind]));
+ // Portable equipment and temporary shelter are quick alternatives to full repairs.
+ if(w.id==='white'){durations[2][2]=2;durations[4][2]=1;}
+ return {horizon:24,deadlines:[3,5,7,9,11,13,16,19,21,24],durations,hazards:w.hazards};
 }
 export function strategySpec(w){
  const r=strategyRules(w);

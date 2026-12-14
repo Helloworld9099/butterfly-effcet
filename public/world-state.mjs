@@ -30,15 +30,16 @@ export const PLACES={
  ]
 };
 for(const [theme,s] of Object.entries(EXPEDITIONS)){PLACES[theme]=scenePlaces(theme);EFFECTS[theme]=s.effects.map(row=>row.map(e=>e.id));}
-export function visualState(theme,history,stats,complete=false,completedActions=null){
+export function visualState(theme,history,stats,complete=false,completedActions=null,clock=null){
  const rows=EFFECTS[theme];if(!rows)throw Error('Unknown world theme');
  const ids=(completedActions??history.map((choice,step)=>({choice,step}))).map(({choice,step})=>{const id=rows[step]?.[choice];if(!id)throw Error('Unknown visual event');return id;});
  const flags=Object.fromEntries(ids.map(id=>[id,true]));
  const n=ids.length;
  if(EXPEDITIONS[theme]){
   const stress=Math.max(0,Math.min(1,(220-stats[0]-stats[1]-stats[2])/150));
-  const weather=complete?.12:Math.min(.92,.20+n*.065+stress*.32);
-  return {theme,ids,flags,n,complete,stress,rain:weather,flood:EXPEDITIONS[theme].shape==='islands'?Math.max(.12,Math.min(1,.2+n*.055+stress*.22-(complete?.25:0))):.12,focus:focusFor(theme,ids.at(-1)),resources:stats[2]/100};
+  const pressure=clock?Math.min(1,clock.hour/clock.horizon)*10:n;
+  const weather=complete?.12:Math.min(.92,.20+pressure*.065+stress*.32);
+  return {theme,ids,flags,n,complete,stress,rain:weather,flood:EXPEDITIONS[theme].shape==='islands'?Math.max(.12,Math.min(1,.2+pressure*.055+stress*.22-(complete?.25:0))):.12,focus:focusFor(theme,ids.at(-1)),resources:stats[2]/100};
  }
  const nature=(stats[1]??50)/100,safety=(stats[0]??50)/100,resources=(stats[2]??50)/100;
  let flood=0.45+Math.min(n,4)*.12-(complete?.24:0);
