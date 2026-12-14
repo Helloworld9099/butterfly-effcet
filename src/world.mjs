@@ -2,6 +2,8 @@ import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {makeLand} from './land.mjs';
 import {makeOrbit} from './orbit.mjs';
+import {makeExpedition} from './expedition.mjs';
+import {EXPEDITIONS} from '../public/expedition-scenes.mjs';
 import {PLACES,visualState,inspection,decisionLocation} from '../public/world-state.mjs';
 import {locationPose,overviewPose,sampleJourney} from './camera-journey.mjs';
 
@@ -26,10 +28,10 @@ export function createWorld(host,onInspect,onError){
  const ro=new ResizeObserver(resize);ro.observe(host);resize();
  function inspect(id,move=true){if(journey)return;const point=PLACES[theme]?.find(p=>p.id===id);if(!point||!state)return;if(move){const to=locationPose(theme,point,camera.aspect);if(quiet()){setPose(to);controls.update();}else{inspectFlight={from:currentPose(),to,elapsed:0};}}onInspect(point,inspection(theme,id,state));}
  function setTheme(next){
-  disposeScene();theme=next;scene=new T.Scene();scene.background=new T.Color(theme==='space'?0x101d2b:0x8eaaa6);scene.fog=theme==='space'?null:new T.FogExp2(0x9eb6b2,.0038);
+  disposeScene();theme=next;scene=new T.Scene();const profile=EXPEDITIONS[theme];scene.background=new T.Color(profile?.sky??(theme==='space'?0x101d2b:0x8eaaa6));scene.fog=theme==='space'?null:new T.FogExp2(profile?.sky??0x9eb6b2,profile?.shape==='cavern'?.006:.0038);
   const ambient=new T.HemisphereLight(theme==='space'?0xc4dfed:0xe4eee0,theme==='space'?0x536172:0x65755e,theme==='space'?1.65:1.9);
   const sun=new T.DirectionalLight(theme==='space'?0xf5ecd4:0xffe7bf,theme==='space'?2.75:2.45);sun.position.set(-55,75,36);sun.castShadow=!low;sun.shadow.mapSize.set(low?512:1024,low?512:1024);sun.shadow.camera.left=-60;sun.shadow.camera.right=60;sun.shadow.camera.top=60;sun.shadow.camera.bottom=-60;sun.shadow.camera.far=210;sun.shadow.normalBias=.05;
-  scene.add(ambient,sun);lights={ambient,sun};model=theme==='space'?makeOrbit(scene):makeLand(scene,theme);
+  scene.add(ambient,sun);lights={ambient,sun};model=profile?makeExpedition(scene,theme):theme==='space'?makeOrbit(scene):makeLand(scene,theme);
  }
  function updateVisual(next,instant){state=next;visual=visualState(next.theme,next.history,next.stats,next.complete);model.apply(visual,instant);renderer.shadowMap.needsUpdate=true;}
  function notify(j,phase,progress){if(j.phase!==phase){j.phase=phase;j.onPhase?.(phase,progress);}}

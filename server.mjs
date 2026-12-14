@@ -1,7 +1,8 @@
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {randomBytes} from 'node:crypto';
-import {dayKey,dailyWorld,play} from './public/engine.mjs';
+import {dayKey,play} from './public/engine.mjs';
+import {dailyWorld} from './daily.mjs';
 import {blobStore,sqliteStore} from './storage.mjs';
 let storage;
 function store(){
@@ -18,6 +19,7 @@ const files={
  '/style.css':[new URL('./public/style.css',import.meta.url),'text/css'],
  '/branches.mjs':[new URL('./public/branches.mjs',import.meta.url),'text/javascript'],
  '/world-state.mjs':[new URL('./public/world-state.mjs',import.meta.url),'text/javascript'],
+ '/expedition-scenes.mjs':[new URL('./public/expedition-scenes.mjs',import.meta.url),'text/javascript'],
  '/world.bundle.js':[new URL('./public/world.bundle.js',import.meta.url),'text/javascript']
 };
 function json(res,status,data){res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'private, no-store'});res.end(JSON.stringify(data));}
@@ -38,6 +40,7 @@ async function body(req){
 function currentDay(){const fixture=process.env.BUTTERFLY_TEST_DAY;return !process.env.VERCEL&&process.env.NODE_ENV==='test'&&/^\d{4}-\d{2}-\d{2}$/.test(fixture||'')?fixture:dayKey();}
 function view(day,history){
  const w=dailyWorld(day);
+ if(!w)throw Error('No edition scheduled');
  return {day,title:w.title,theme:w.theme,intro:w.intro,labels:w.stats,total:w.steps.length,history,...play(w,history)};
 }
 export default async function handler(req,res){
@@ -45,7 +48,9 @@ export default async function handler(req,res){
   const path=new URL(req.url,'http://localhost').pathname;
   res.setHeader('X-Content-Type-Options','nosniff');
   if(path==='/api/daily'&&req.method==='GET'){
-   const id=identify(req,res),day=currentDay();
+   const day=currentDay();
+   if(!dailyWorld(day))return json(res,404,{error:'Today’s new world has not been published yet.'});
+   const id=identify(req,res);
    return json(res,200,view(day,await (await store()).load(id,day)));
   }
   if(path==='/api/choice'&&req.method==='POST'){
@@ -53,7 +58,8 @@ export default async function handler(req,res){
    let input;try{input=await body(req);}catch{return json(res,400,{error:'Invalid request'});}
    if(!input||typeof input!=='object')return json(res,400,{error:'Invalid request'});
    const id=identify(req,res),day=currentDay(),w=dailyWorld(day);
-   if(input.day!==day)return json(res,409,{error:'A new daily world is available. Reload.'});
+   if(input.day!==day)return json(res,409,{error:'The daily date has changed. Reload.'});
+   if(!w)return json(res,404,{error:'Today’s new world has not been published yet.'});
    if(!Number.isInteger(input.choice)||input.choice<0||input.choice>2||!Number.isInteger(input.step)||input.step<0||input.step>=w.steps.length)return json(res,409,{error:'Decision already committed or invalid.'});
    const next=await (await store()).commit(id,day,input.step,input.choice);
    if(!next)return json(res,409,{error:'Decision already committed or invalid.'});

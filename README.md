@@ -14,7 +14,7 @@ Connect a **private** Vercel Blob store and set `BLOB_READ_WRITE_TOKEN` via the 
 
 `public/engine.mjs` is the authoritative deterministic choice engine. `public/branches.mjs` supplies conditional events with date-versioned rules. `public/world-state.mjs` maps saved choice indices to persistent visual events and inspection locations. `src/models.mjs`, `src/land.mjs`, `src/orbit.mjs`, and `src/world.mjs` implement procedural geometry, world activity, visual consequences, orbit/pan/zoom and inspection. `npm run assets` bundles Three.js locally into `public/world.bundle.js`. No CDN assets are needed. The UI still works if WebGL is unavailable. The graphics and audio controls are optional.
 
-Version 2 rules apply to daily dates on and after 2026-12-15 UTC. Existing daily histories retain their original decision semantics. The two daily worlds still rotate; additional authored worlds and more advanced assets are next.
+Version 2 rules apply to daily dates on and after 2026-12-15 UTC. Existing daily histories retain their original decision semantics. Historical worlds remain unchanged; the new date-indexed calendar supersedes the rotation beginning December 15, 2026 UTC.
 
 ## Population survival
 
@@ -23,3 +23,9 @@ The HUD and ending report display people remaining, not resource bars. The ficti
 ## Guided world journey
 
 Each decision has an authored location. The camera starts there and, after a committed choice, rises to a whole-world view (1.4s), reveals and advances the physical consequences (2.8s), then flies to the next location (1.6s). The final decision ends at the overview. Map numbers and progress dots are removed; named field notes remain. Skip/reduced-motion snap directly to the resulting state and destination. Reload resumes the saved decision location, not an old cinematic.
+
+## Daily edition calendar (v3)
+
+Each new edition is an authored, fixed UTC date, with a unique title, story, 3D geography, ten decisions, exactly three options at each decision, and 59,049 possible complete paths. The server-only `daily-catalog.mjs` holds decisions, hazards and branching rules. `daily.mjs` resolves dates without modulo cycling. `public/expedition-scenes.mjs` holds scene geography and response types. The renderer uses `src/expedition.mjs` for the seven new environments. Existing saved editions through December 14 are unchanged; the tutorial stays short and unlimited.
+
+The initial authored calendar runs December 15–21, 2026: Ember Island, White Horizon, The Dying Aquifer, Above the Treeline, The Last Tide, The Burning Divide, Beneath the Surface. The API returns 404 with a clear unpublished-edition message on unscheduled future dates rather than recycling a game. Add and validate future content before the calendar ends. No AI generation or scheduled background creation is implied. `node --test test/new-daily.test.mjs` enumerates every path and validates survival accounting and scene mappings.

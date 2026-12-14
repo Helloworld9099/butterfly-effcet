@@ -1,3 +1,4 @@
+import {EXPEDITIONS} from '../public/expedition-scenes.mjs';
 // One shared, deterministic camera choreography. All durations are milliseconds.
 export const BEATS=Object.freeze({rise:1400,observe:2800,descend:1600});
 export const duration=complete=>BEATS.rise+BEATS.observe+(complete?0:BEATS.descend);
@@ -7,6 +8,7 @@ const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
 const pose=(target,offset)=>({target:[...target],position:target.map((v,i)=>v+offset[i])});
 export function locationPose(theme,point,aspect=1.5){
  const mobile=aspect<.9;
+ if(EXPEDITIONS[theme]){const [x,,z]=point.pos,d=Math.hypot(x,z);const k=mobile?30:26;const ox=d>5?x/d*k:18,oz=d>5?z/d*k:22;return pose(point.pos,[ox,mobile?27:23,oz]);}
  const offset=theme==='space'?(mobile?[13,12,17]:[11,10,15]):(mobile?[22,21,27]:[18,17,22]);
  return pose(point.pos,offset);
 }

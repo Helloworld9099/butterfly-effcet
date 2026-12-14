@@ -6,6 +6,8 @@ export function decisionFor(world,history,stats){
  const [question,clue,options]=step;
  const copy=options.map(o=>[o[0],[...o[1]],o[2]]);
  const i=history.length;
+ const rule=world.branchRules?.find(b=>b.step===i&&history[b.after]===b.choice);
+ if(rule){copy[rule.option]=[rule.replacement[0],[...rule.replacement[1]],rule.replacement[2]];return [rule.question,rule.clue,copy];}
  if(world.id==='delta'){
   if(i===2 && history[0]===1){
    copy[2]=['Open a downstream relief channel',[8,15,-10],'A relief channel diverts the flow pushed downstream by the levees.'];

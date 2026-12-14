@@ -552,7 +552,7 @@ export const worlds = [
 ];
 export const clamp = n => Math.max(0,Math.min(100,n));
 export const dayKey = (date = new Date()) => date.toISOString().slice(0,10);
-export function dailyWorld(day) {
+export function legacyDailyWorld(day) {
  const n = Math.floor(Date.parse(day+'T00:00:00Z')/86400000);
  return {...worlds[1+((n%2)+2)%2], rulesVersion:day >= '2026-12-15' ? 2 : 1};
 }
@@ -595,7 +595,7 @@ function survivalRisk(id,step,choice,history,stats){
 export function play(world, history) {
  if(!Array.isArray(history)||history.length>world.steps.length) throw Error('Invalid history');
  let stats=[...world.initial], events=[];
- const initialPopulation=POPULATION[world.id];if(!Number.isSafeInteger(initialPopulation))throw Error('Unknown population');let alive=initialPopulation;
+ const initialPopulation=world.population??POPULATION[world.id];if(!Number.isSafeInteger(initialPopulation))throw Error('Unknown population');let alive=initialPopulation;
  for(let i=0;i<history.length;i++){
   const c=history[i]; if(!Number.isInteger(c)||c<0||c>2) throw Error('Invalid choice');
   const option=decisionFor(world,history.slice(0,i),stats)[2][c];
@@ -606,7 +606,11 @@ export function play(world, history) {
   if(world.id==='delta' && i===2 && stats[1]<45){stats[0]=clamp(stats[0]-12);cascade=' Damaged wetlands cannot absorb the rising water.';}
   if(world.id==='delta' && i===4 && stats[2]<35){stats[0]=clamp(stats[0]-10);cascade=' Resource shortages delay repairs.';}
   if(world.id==='harvest' && i===2 && stats[2]<35){stats[1]=clamp(stats[1]-15);cascade=' Fuel shortages delay the delivery.';}
-  const {risk,cause}=survivalRisk(world.id,i,c,history,stats);
+  const hazard=world.hazards?.[i];
+  const {risk,cause}=hazard?{
+   risk:hazard.threshold.reduce((sum,t,k)=>sum+deficit(t,stats[k])*[.28,.19,.20][k],hazard.exposure[c]),
+   cause:hazard.cause
+  }:survivalRisk(world.id,i,c,history,stats);
   // Percent loss is evaluated against the people still alive at this stage.
   // Round to whole people and never deduct more than remain.
   const lost=Math.min(alive,Math.round(alive*Math.max(0,Math.min(100,risk))/100));

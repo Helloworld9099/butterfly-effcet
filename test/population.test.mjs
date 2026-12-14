@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {worlds,dailyWorld,play} from '../public/engine.mjs';
-for(const w of [...worlds,dailyWorld('2026-12-14'),dailyWorld('2026-12-15')]){
+import {worlds,legacyDailyWorld,play} from '../public/engine.mjs';
+for(const w of [...worlds,legacyDailyWorld('2026-12-14'),legacyDailyWorld('2026-12-15')]){
  test(w.title+' population survival rules '+(w.rulesVersion??2),()=>{
   const initial=play(w,[]).population.initial;
   assert.ok(initial>0);

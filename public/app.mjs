@@ -37,8 +37,8 @@ function render(animate=false){
  $('inspectCard').hidden=true;applyWorld(state,animate);
 }
 async function load(){
- busy=true;$('mode').disabled=true;try{const r=await fetch('/api/daily',{cache:'no-store'});if(!r.ok)throw Error('Unable to load today’s world.');state=await r.json();render();}
- catch(e){message(e.message+' You can still play the tutorial.');}
+ busy=true;$('mode').disabled=true;try{const r=await fetch('/api/daily',{cache:'no-store'});const data=await r.json();if(!r.ok)throw Error(data.error||'Unable to load today’s world.');state=data;render();}
+ catch(e){if(state?.day==='Practice'){tutorial=true;render();}else if(!state){$('title').textContent='Butterfly Effect';$('question').textContent='Awaiting a new world';$('brief').textContent='A fresh edition will appear when published.';}message(e.message+' You can still play the tutorial.');}
  finally{busy=false;$('mode').disabled=false;}
 }
 function setJourneyUI(active){
