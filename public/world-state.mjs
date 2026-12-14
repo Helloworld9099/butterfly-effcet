@@ -25,7 +25,7 @@ export const PLACES={
  village:[
  {id:'fields',name:'Crop fields',pos:[-21,1,-10],note:'Crops need irrigation. Pumps consume electricity, while the reservoir can flood the road.'},
  {id:'reservoir',name:'Reservoir',pos:[-22,1,-30],note:'Opening the reservoir helps crops but floods the main road.'},
- {id:'hospital',name:'Hospital',pos:[27,2,23],note:'The generator stabilizes power but consumes scarce fuel.'},
+ {id:'hospital',name:'Hospital & access roads',pos:[17,1.6,10],note:'The hospital needs power, the bridge brings food, and drainage protects the access roads. Generator fuel comes from reserves.'},
  {id:'bridge',name:'Bridge',pos:[0,1,4],note:'Food deliveries depend on access and fuel. The mountain road is an alternative.'}
  ]
 };
@@ -61,7 +61,7 @@ export function visualState(theme,history,stats,complete=false){
 const targets={
  wetlands:'wetlands',levees:'district',warnings:'emergency',release:'dam',hold:'dam',schedule:'farms',evacuate:'district',pumps:'district',floodplain:'wetlands',marketOpen:'market',marketClosed:'market',corridors:'bridge',reinforce:'district',absorb:'wetlands',community:'emergency',rebuild:'market',riverbank:'wetlands',resilient:'district',
  seal:'greenhouse',engineer:'greenhouse',oxygen:'habitat',dim:'habitat',cells:'solar',labOff:'lab',signal:'dock',listen:'dock',relay:'dock',coolant:'lab',labShutdown:'lab',volunteers:'lab',lifeboats:'habitat',holdOrbit:'dock',telemetry:'habitat',dock:'dock',stabilize:'lab',transfer:'dock',
- reservoir:'reservoir',electricPumps:'fields',ration:'fields',repairBridge:'bridge',generator:'hospital',drainage:'reservoir',mainRoute:'bridge',mountainRoute:'fields',supplies:'hospital'
+ reservoir:'fields',electricPumps:'fields',ration:'fields',repairBridge:'bridge',generator:'hospital',drainage:'reservoir',mainRoute:'bridge',mountainRoute:'fields',supplies:'hospital'
 };
 export function focusFor(theme,id){if(EXPEDITIONS[theme])return EXPEDITIONS[theme].effects.flat().find(e=>e.id===id)?.site??null;return PLACES[theme]?.find(p=>p.id===targets[id])?.id??null;}
 export function inspection(theme,id,state){
@@ -77,7 +77,7 @@ export function inspection(theme,id,state){
 export const DECISION_LOCATIONS=Object.freeze({
  river:['wetlands','dam','district','market','bridge','district'],
  space:['greenhouse','solar','dock','lab','habitat','dock'],
- village:['fields','reservoir','bridge'],
+ village:['fields','hospital','bridge'],
  ...Object.fromEntries(Object.entries(EXPEDITIONS).map(([theme,s])=>[theme,s.sites.map(p=>p.id)]))
 });
 export function decisionLocation(theme,step){

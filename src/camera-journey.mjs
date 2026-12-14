@@ -1,6 +1,6 @@
 import {EXPEDITIONS} from '../public/expedition-scenes.mjs';
 // Local consequence -> aerial context -> next decision. One deterministic timeline.
-export const BEATS=Object.freeze({approach:650,detail:2100,rise:1300,observe:1400,descend:1500});
+export const BEATS=Object.freeze({approach:450,detail:1850,rise:900,observe:650,descend:1050});
 export const duration=complete=>BEATS.approach+BEATS.detail+BEATS.rise+BEATS.observe+(complete?0:BEATS.descend);
 const clamp=x=>Math.max(0,Math.min(1,x));
 const ease=x=>{const t=clamp(x);return t*t*(3-2*t);};

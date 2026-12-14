@@ -24,7 +24,7 @@ export function createWorld(host,onInspect,onError){
  function currentPose(){return {position:camera.position.toArray(),target:controls.target.toArray()};}
  function setPose(p){camera.position.fromArray(p.position);controls.target.fromArray(p.target);camera.lookAt(controls.target);camera.updateMatrixWorld(true);}
  function destination(next){const point=decisionLocation(next.theme,next.history.length);return next.complete||!point?overviewPose(next.theme,camera.aspect):locationPose(next.theme,point,camera.aspect);}
- function place(next){inspectFlight=null;highlighted=null;selectedSite=null;siteLabel.hidden=true;setPose(destination(next));controls.update();}
+ function place(next){inspectFlight=null;highlighted=decisionLocation(next.theme,next.history.length)?.id??null;selectedSite=null;siteLabel.hidden=true;setPose(destination(next));controls.update();}
  function cameraHome(){if(journey||!theme)return;inspectFlight=null;highlighted=null;selectedSite=null;siteLabel.hidden=true;setPose(overviewPose(theme,camera.aspect));controls.update();}
  function resize(){const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=camera.aspect<.9?55:42;camera.updateProjectionMatrix();if(journey){journey.overview=overviewPose(theme,camera.aspect);journey.to=destination(journey.next);journey.local=localPose(journey.next);}}
  const ro=new ResizeObserver(resize);ro.observe(host);resize();
@@ -41,7 +41,7 @@ export function createWorld(host,onInspect,onError){
  function beginEffects(j){if(!j.applied){j.applied=true;updateVisual(j.next,false);}}
  function finishJourney(cancelled=false){
   const j=journey;if(!j)return;journey=null;
-  try{if(!cancelled){updateVisual(j.next,true);model.tick(0,performance.now()/1000,false);setPose(destination(j.next));controls.update();notify(j,'settled',1);}}
+  try{if(!cancelled){updateVisual(j.next,true);model.tick(0,performance.now()/1000,false);setPose(destination(j.next));controls.update();highlighted=decisionLocation(j.next.theme,j.next.history.length)?.id??null;notify(j,'settled',1);}}
   finally{controls.enabled=true;j.resolve();}
  }
  function apply(next,animate=false,onPhase){

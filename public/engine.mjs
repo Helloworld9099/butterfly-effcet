@@ -616,7 +616,7 @@ export function play(world, history) {
   const lost=Math.min(alive,Math.round(alive*Math.max(0,Math.min(100,risk))/100));
   alive-=lost;
   const consequence=lost?(' '+lost+' '+(lost===1?'life lost':'lives lost')+' due to '+cause+'.'):' No lives lost during this event.';
-  events.push({choice:option[0],effect:option[2]+cascade+consequence,stats:[...stats],population:alive,lost});
+  events.push({choice:option[0],effect:option[2]+cascade+consequence,change:option[2],cascade:cascade.trim(),cause,risk,stats:[...stats],population:alive,lost});
  }
  const complete=history.length===world.steps.length;
  const score=Math.round(alive/initialPopulation*1000)/10;

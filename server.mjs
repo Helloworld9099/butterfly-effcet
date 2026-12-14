@@ -3,6 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {randomBytes} from 'node:crypto';
 import {dayKey,play} from './public/engine.mjs';
 import {dailyWorld} from './daily.mjs';
+import {learningFor,optimalRoute} from './public/learning.mjs';
 import {blobStore,sqliteStore} from './storage.mjs';
 let storage;
 function store(){
@@ -16,6 +17,7 @@ const files={
  '/':[new URL('./public/index.html',import.meta.url),'text/html'],
  '/app.mjs':[new URL('./public/app.mjs',import.meta.url),'text/javascript'],
  '/engine.mjs':[new URL('./public/engine.mjs',import.meta.url),'text/javascript'],
+ '/learning.mjs':[new URL('./public/learning.mjs',import.meta.url),'text/javascript'],
  '/style.css':[new URL('./public/style.css',import.meta.url),'text/css'],
  '/branches.mjs':[new URL('./public/branches.mjs',import.meta.url),'text/javascript'],
  '/world-state.mjs':[new URL('./public/world-state.mjs',import.meta.url),'text/javascript'],
@@ -41,7 +43,8 @@ function currentDay(){const fixture=process.env.BUTTERFLY_TEST_DAY;return !proce
 function view(day,history){
  const w=dailyWorld(day);
  if(!w)throw Error('No edition scheduled');
- return {day,title:w.title,theme:w.theme,intro:w.intro,labels:w.stats,total:w.steps.length,history,...play(w,history)};
+ const run=play(w,history);
+ return {day,title:w.title,theme:w.theme,intro:w.intro,labels:w.stats,total:w.steps.length,history,...run,learning:learningFor(w,history,run)};
 }
 export default async function handler(req,res){
  try{
@@ -52,6 +55,13 @@ export default async function handler(req,res){
    if(!dailyWorld(day))return json(res,404,{error:'Today’s new world has not been published yet.'});
    const id=identify(req,res);
    return json(res,200,view(day,await (await store()).load(id,day)));
+  }
+  if(path==='/api/optimal'&&req.method==='GET'){
+   const day=currentDay(),w=dailyWorld(day);if(!w)return json(res,404,{error:'No daily edition.'});
+   const id=identify(req,res),history=await (await store()).load(id,day);
+   if(history.length!==w.steps.length)return json(res,403,{error:'Finish your daily attempt to reveal an optimal route.'});
+   const solution=optimalRoute(w);
+   return json(res,200,{day,...solution});
   }
   if(path==='/api/choice'&&req.method==='POST'){
    if(!req.headers['content-type']?.startsWith('application/json'))return json(res,415,{error:'JSON required'});
