@@ -1,15 +1,15 @@
 import {worlds,play} from './engine.mjs';
-import {PLACES,inspection,visualState} from './world-state.mjs';
+import {PLACES,inspection,decisionLocation} from './world-state.mjs';
 const $=id=>document.getElementById(id);
-let state=null,selected=null,tutorial=false,busy=false,world=null,sequenceTimer=null,sequenceDone=null;
+let state=null,selected=null,tutorial=false,busy=false,world=null;
 const tutorialWorld=worlds[0],reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function practice(h=[]){return {day:'Practice',title:tutorialWorld.title,theme:tutorialWorld.theme,intro:tutorialWorld.intro,labels:tutorialWorld.stats,total:tutorialWorld.steps.length,history:h,...play(tutorialWorld,h)};}
 function message(s){$('message').textContent=s;}
 function showInspection(p,text){$('inspectTitle').textContent=p.name;$('inspectText').textContent=text;$('inspectCard').hidden=false;}
 function graphicsFallback(e){try{world?.destroy();}catch{}world=null;$('scene').replaceChildren();const fallback=document.createElement('div');fallback.className='sceneLoading';fallback.textContent='3D unavailable on this device. Explore field notes and make decisions in the sidebar.';$('scene').append(fallback);console.warn('3D renderer unavailable',e);}
-function applyWorld(next,animate){if(!world)return;try{world.apply(next,animate);}catch(e){graphicsFallback(e);}}
+async function applyWorld(next,animate,onPhase){if(!world)return;try{await world.apply(next,animate,onPhase);}catch(e){graphicsFallback(e);}}
 async function init3D(){
- try{const {createWorld}=await import('./world.bundle.js');world=createWorld($('scene'),$('markers'),showInspection,graphicsFallback);window.__butterflyDiagnostics=()=>world?.diagnostics();world.pause($('pause').checked);world.quality($('quality').value);if(state)applyWorld(state,false);}
+ try{const {createWorld}=await import('./world.bundle.js');world=createWorld($('scene'),showInspection,graphicsFallback);window.__butterflyDiagnostics=()=>world?.diagnostics();world.pause($('pause').checked);world.quality($('quality').value);if(state)applyWorld(state,false);}
  catch(e){graphicsFallback(e);}
 }
 const count=n=>Number(n).toLocaleString('en-US');
@@ -25,8 +25,9 @@ function render(animate=false){
  if(!state)return;selected=null;$('mode').textContent=tutorial?'Daily world':'Tutorial';$('title').textContent=state.title;
 
  fillPopulation();$('progress').textContent=state.complete?'WORLD RESOLVED':'DECISION '+(state.history.length+1)+' / '+state.total;
- $('steps').replaceChildren(...Array.from({length:state.total},(_,i)=>{const x=document.createElement('i');x.className=i<state.history.length?'done':i===state.history.length?'current':'';return x;}));
+ const point=decisionLocation(state.theme,state.history.length);$('location').textContent=state.complete?'Overview':point?.name||'';
  $('question').textContent=state.complete?state.ending:state.next[0];$('brief').textContent=state.complete?count(state.population.alive)+' of '+count(state.population.initial)+' people survived ('+state.population.percent.toFixed(1)+'%). '+count(state.population.lost)+' lives lost.':state.intro+' Your goal: keep as many people alive as possible.';
+ const previous=state.events.at(-1);$('lastEffect').hidden=!previous;$('lastEffect').textContent=previous?'Previous outcome: '+previous.effect:'';
  $('clue').textContent=state.next?.[1]||'You can continue exploring your completed world.';$('places').replaceChildren(...PLACES[state.theme].map(p=>{const b=document.createElement('button');b.type='button';b.textContent=p.name;b.onclick=()=>{if(world)world.inspect(p.id,true);else showInspection(p,inspection(state.theme,p.id,state));};return b;}));
  $('choices').replaceChildren();$('commit').hidden=state.complete;$('commit').disabled=true;$('share').hidden=!state.complete||tutorial;
  message(state.complete?(tutorial?'Tutorial complete. Practice again whenever you like.':'Your one daily attempt is complete. Return tomorrow.'):'Confirmed decisions cannot be undone.');
@@ -40,11 +41,26 @@ async function load(){
  catch(e){message(e.message+' You can still play the tutorial.');}
  finally{busy=false;$('mode').disabled=false;}
 }
-function finishSequence(){if(sequenceTimer)clearTimeout(sequenceTimer);sequenceTimer=null;$('notice').hidden=true;const done=sequenceDone;sequenceDone=null;if(done)done();}
-async function showSequence(effect){
- $('noticeText').textContent=effect;$('notice').hidden=false;
- if(reduced||$('pause').checked||!world){$('notice').hidden=true;return;}
- await new Promise(resolve=>{sequenceDone=resolve;sequenceTimer=setTimeout(finishSequence,1750);});
+function setJourneyUI(active){
+ for(const id of ['home','zoomIn','zoomOut'])$(id).disabled=active;
+ $('places').querySelectorAll('button').forEach(b=>b.disabled=active);
+ if(active){$('inspectCard').hidden=true;$('notice').hidden=false;}
+ else $('notice').hidden=true;
+}
+async function showSequence(next){
+ const latest=next.events.at(-1);
+ if(!world||reduced||$('pause').checked||document.hidden){await applyWorld(next,false);fillPopulation();return;}
+ setJourneyUI(true);
+ if(matchMedia('(max-width: 760px)').matches&&!document.fullscreenElement)$('viewport').scrollIntoView({block:'start',behavior:'instant'});
+ $('noticePhase').textContent='RISING ABOVE THE WORLD';$('noticeText').textContent='Your decision is set in motion.';
+ try{
+  await applyWorld(next,true,(phase)=>{
+   if(phase==='rise')return;
+   if(phase==='observe'){$('noticePhase').textContent='TIME PASSES';$('noticeText').textContent=latest.effect;fillPopulation();}
+   if(phase==='descend'){$('noticePhase').textContent='NEXT LOCATION';$('noticeText').textContent='Heading to '+(decisionLocation(next.theme,next.history.length)?.name||'the next event')+'.';}
+   if(phase==='settled')fillPopulation();
+  });
+ }finally{fillPopulation();setJourneyUI(false);}
 }
 $('mode').onclick=()=>{if(busy)return;tutorial=!tutorial;if(tutorial){state=practice();render();}else load();};
 $('commit').onclick=async()=>{
@@ -55,16 +71,16 @@ $('commit').onclick=async()=>{
    const data=await r.json();if(!r.ok)throw Error(data.error||'Unable to save decision');state=data;
   }
   $('choices').querySelectorAll('button').forEach(b=>b.disabled=true);message('Your decision is confirmed. Watch the world respond.');
-  applyWorld(state,true);fillPopulation();await showSequence(state.events.at(-1).effect);render(false);
+  await showSequence(state);render(false);$('question').focus({preventScroll:true});
  }catch(e){message(e.message+' Reload to restore your saved progress.');}
  finally{busy=false;$('mode').disabled=false;}
 };
-$('skip').onclick=()=>{world?.skip();finishSequence();};
+$('skip').onclick=()=>world?.skip();
 $('closeInspect').onclick=()=>$('inspectCard').hidden=true;
 $('home').onclick=()=>world?.home();$('zoomIn').onclick=()=>world?.zoom(.83);$('zoomOut').onclick=()=>world?.zoom(1.2);
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await $('viewport').requestFullscreen();}catch{message('Fullscreen is unavailable on this device.');}};
 $('settingsToggle').onclick=()=>{const open=$('settings').hidden;$('settings').hidden=!open;$('settingsToggle').setAttribute('aria-expanded',String(open));};
-$('quality').onchange=()=>world?.quality($('quality').value);$('pause').checked=reduced;$('pause').onchange=()=>{world?.pause($('pause').checked);if($('pause').checked){world?.skip();finishSequence();}};
+$('quality').onchange=()=>world?.quality($('quality').value);$('pause').checked=reduced;$('pause').onchange=()=>{world?.pause($('pause').checked);if($('pause').checked)world?.skip();};
 let audio=null;
 $('sound').onchange=async()=>{try{if(!$('sound').checked){await audio?.ctx.close();audio=null;return;}const ctx=new AudioContext(),buffer=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate),data=buffer.getChannelData(0);let prev=0;for(let i=0;i<data.length;i++){prev=(prev+(Math.random()*2-1)*.045)*.98;data[i]=prev;}const src=ctx.createBufferSource();src.buffer=buffer;src.loop=true;const filter=ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=state?.theme==='space'?180:1250;const gain=ctx.createGain();gain.gain.value=.12;src.connect(filter).connect(gain).connect(ctx.destination);src.start();await ctx.resume();audio={ctx,src,filter};}catch{message('Audio is not available.');$('sound').checked=false;}};
 $('share').onclick=async()=>{if(!state)return;try{await navigator.clipboard.writeText('BUTTERFLY EFFECT / '+state.day+'\n'+state.title+'\n'+state.ending+' · '+count(state.population.alive)+'/'+count(state.population.initial)+' survived\n'+state.history.map(x=>'ABC'[x]).join(' '));message('Result copied.');}catch{message('Clipboard unavailable.');}};

@@ -6,26 +6,26 @@ export const EFFECTS={
 };
 export const PLACES={
  river:[
- {id:'wetlands',name:'01 / Wetland reserve',pos:[-19,1,22],note:'Wetlands slow floodwater. Healthy vegetation reduces downstream exposure; restoration consumes funds.'},
- {id:'dam',name:'02 / Reservoir gates',pos:[0,3,-34],note:'Releasing water eases reservoir pressure but raises downstream water. Holding it protects the town while stressing the reservoir.'},
- {id:'district',name:'03 / Lower district',pos:[14,2,18],note:'Low-lying homes depend on wetlands, barriers and emergency preparation. Evacuating residents sacrifices resources.'},
- {id:'market',name:'04 / Market square',pos:[29,2,-9],note:'Commerce replenishes supplies. Opening flooded streets puts people at risk; safe corridors trade throughput for safety.'},
- {id:'bridge',name:'05 / River crossing',pos:[0,3,-5],note:'This crossing connects farms to the city. High water and redirected flow threaten access.'},
- {id:'emergency',name:'06 / Response depot',pos:[27,2,23],note:'Crews and vehicles depend on resources. Warning residents early improves evacuation readiness.'},
- {id:'farms',name:'07 / Farmland',pos:[-24,1,-18],note:'Farmers need water, but releasing it too quickly increases the flood crest.'}
+ {id:'wetlands',name:'Wetland reserve',pos:[-19,1,22],note:'Wetlands slow floodwater. Healthy vegetation reduces downstream exposure; restoration consumes funds.'},
+ {id:'dam',name:'Reservoir gates',pos:[0,3,-34],note:'Releasing water eases reservoir pressure but raises downstream water. Holding it protects the town while stressing the reservoir.'},
+ {id:'district',name:'Lower district',pos:[14,2,18],note:'Low-lying homes depend on wetlands, barriers and emergency preparation. Evacuating residents sacrifices resources.'},
+ {id:'market',name:'Market square',pos:[29,2,-9],note:'Commerce replenishes supplies. Opening flooded streets puts people at risk; safe corridors trade throughput for safety.'},
+ {id:'bridge',name:'River crossing',pos:[0,3,-5],note:'This crossing connects farms to the city. High water and redirected flow threaten access.'},
+ {id:'emergency',name:'Response depot',pos:[27,2,23],note:'Crews and vehicles depend on resources. Warning residents early improves evacuation readiness.'},
+ {id:'farms',name:'Farmland',pos:[-24,1,-18],note:'Farmers need water, but releasing it too quickly increases the flood crest.'}
  ],
  space:[
- {id:'greenhouse',name:'01 / Greenhouse',pos:[-15,1,0],note:'The greenhouse generates oxygen. Closing it preserves pressure but reduces oxygen supply.'},
- {id:'solar',name:'02 / Solar array',pos:[0,0,-17],note:'During orbital shadow, the arrays generate less electricity. Batteries are limited.'},
- {id:'lab',name:'03 / Research lab',pos:[15,1,0],note:'The research lab consumes power. Low energy makes cooling less reliable.'},
- {id:'habitat',name:'04 / Crew habitat',pos:[0,1,12],note:'Trust matters: disagreements can delay critical maintenance.'},
- {id:'dock',name:'05 / Docking port',pos:[0,1,-9],note:'Docking and emergency transfers require functioning systems and crew coordination.'}
+ {id:'greenhouse',name:'Greenhouse',pos:[-15,1,0],note:'The greenhouse generates oxygen. Closing it preserves pressure but reduces oxygen supply.'},
+ {id:'solar',name:'Solar array',pos:[0,0,-17],note:'During orbital shadow, the arrays generate less electricity. Batteries are limited.'},
+ {id:'lab',name:'Research lab',pos:[15,1,0],note:'The research lab consumes power. Low energy makes cooling less reliable.'},
+ {id:'habitat',name:'Crew habitat',pos:[0,1,12],note:'Trust matters: disagreements can delay critical maintenance.'},
+ {id:'dock',name:'Docking port',pos:[0,1,-9],note:'Docking and emergency transfers require functioning systems and crew coordination.'}
  ],
  village:[
- {id:'fields',name:'01 / Crop fields',pos:[-23,1,-15],note:'Crops need irrigation. Pumps consume electricity, while the reservoir can flood the road.'},
- {id:'reservoir',name:'02 / Reservoir',pos:[0,2,-34],note:'Opening the reservoir helps crops but floods the main road.'},
- {id:'hospital',name:'03 / Hospital',pos:[27,2,23],note:'The generator stabilizes power but consumes scarce fuel.'},
- {id:'bridge',name:'04 / Bridge',pos:[0,2,-5],note:'Food deliveries depend on access and fuel. The mountain road is an alternative.'}
+ {id:'fields',name:'Crop fields',pos:[-23,1,-15],note:'Crops need irrigation. Pumps consume electricity, while the reservoir can flood the road.'},
+ {id:'reservoir',name:'Reservoir',pos:[0,2,-34],note:'Opening the reservoir helps crops but floods the main road.'},
+ {id:'hospital',name:'Hospital',pos:[27,2,23],note:'The generator stabilizes power but consumes scarce fuel.'},
+ {id:'bridge',name:'Bridge',pos:[0,2,-5],note:'Food deliveries depend on access and fuel. The mountain road is an alternative.'}
  ]
 };
 export function visualState(theme,history,stats,complete=false){
@@ -63,4 +63,15 @@ export function inspection(theme,id,state){
  const context=theme==='river'?(' River pressure: '+Math.round(v.flood*100)+'%. '+(v.flags.levees?'Levees redirect water downstream. ':v.flags.wetlands?'Restored wetlands are absorbing flow. ':'')+(v.evacuating?'Evacuation teams are active.':''))
  :theme==='space'?(' Energy: '+state.stats[1]+'/100. '+(v.flags.engineer?'The engineer has repaired the leak.':v.flags.seal?'The greenhouse is isolated.':'')):' '+(v.flags.reservoir?'The reservoir has been opened.':'');
  return point.note+context;
+}
+
+// Each decision belongs to a physical location; these are not map pins.
+export const DECISION_LOCATIONS=Object.freeze({
+ river:['wetlands','dam','district','market','bridge','district'],
+ space:['greenhouse','solar','dock','lab','habitat','dock'],
+ village:['fields','reservoir','bridge']
+});
+export function decisionLocation(theme,step){
+ const id=DECISION_LOCATIONS[theme]?.[step];
+ return PLACES[theme]?.find(p=>p.id===id)??null;
 }

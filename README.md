@@ -19,3 +19,7 @@ Version 2 rules apply to daily dates on and after 2026-12-15 UTC. Existing daily
 ## Population survival
 
 The HUD and ending report display people remaining, not resource bars. The fictional starting populations are 1,200 for the river city, 120 for the orbital station, and 240 for the tutorial. The deterministic engine deducts lives from the currently surviving population based on scenario-specific hazards, hidden resource values and earlier choices. Losses are permanent within a run; survival percentage is the only score. The new score is derived from existing saved choice histories without resetting them. These are game-balancing rules, not real-world risk estimates.
+
+## Guided world journey
+
+Each decision has an authored location. The camera starts there and, after a committed choice, rises to a whole-world view (1.4s), reveals and advances the physical consequences (2.8s), then flies to the next location (1.6s). The final decision ends at the overview. Map numbers and progress dots are removed; named field notes remain. Skip/reduced-motion snap directly to the resulting state and destination. Reload resumes the saved decision location, not an old cinematic.

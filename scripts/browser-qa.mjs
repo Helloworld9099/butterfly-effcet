@@ -4,7 +4,7 @@ import {mkdtemp,mkdir,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import assert from 'node:assert/strict';
-import {EFFECTS} from '../public/world-state.mjs';
+import {EFFECTS,decisionLocation} from '../public/world-state.mjs';
 const scratch=await mkdtemp(join(tmpdir(),'butterfly-qa-'));const output='qa-screenshots';await mkdir(output,{recursive:true});
 const browser=await chromium.launch({headless:true,args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
 const errors=[];let server;
@@ -17,22 +17,24 @@ async function launch(day,port){
 async function stop(){if(server){const s=server;server=null;if(s.exitCode===null){const exit=new Promise(resolve=>s.once('exit',resolve));s.kill('SIGTERM');await exit;}}}
 async function ready(page,theme){
  await page.waitForFunction(t=>{const d=window.__butterflyDiagnostics?.();return d?.theme===t&&d.triangles>1000;},theme,{timeout:40000});
- const d=await page.evaluate(()=>window.__butterflyDiagnostics());assert.ok(d.triangles>1000);assert.equal(d.near,.1);assert.equal(d.far,700);assert.ok(d.visibleMarkers>0,'at least one visible world marker');return d;
+ const d=await page.evaluate(()=>window.__butterflyDiagnostics());assert.ok(d.triangles>1000);assert.equal(d.near,.1);assert.equal(d.far,700);assert.equal(await page.locator('.pin,#markers,#steps').count(),0);return d;
 }
 async function run(base,theme,variant,viewport){
  const context=await browser.newContext({viewport,reducedMotion:'reduce'});const page=await context.newPage();
  page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR',e.stack);});page.on('console',m=>{if(['error','warning'].includes(m.type()))console.log('BROWSER',m.text());});await page.goto(base);
- let first;try{first=await ready(page,theme);}catch(e){console.error(await page.evaluate(()=>({diagnostics:window.__butterflyDiagnostics?.(),scene:document.querySelector('#scene').innerText})));await page.screenshot({path:output+'/failure-'+theme+'.png'});throw e;}assert.equal(await page.locator('#edition,#stage,.worldinfo,#stats,progress').count(),0);assert.ok((await page.locator('#populationCount').textContent()).match(/^[\d,]+$/));assert.equal(await page.locator('#choices .choice').count(),3);
+ let first;try{first=await ready(page,theme);}catch(e){console.error(await page.evaluate(()=>({diagnostics:window.__butterflyDiagnostics?.(),scene:document.querySelector('#scene').innerText})));await page.screenshot({path:output+'/failure-'+theme+'.png'});throw e;}assert.equal(await page.locator('#edition,#stage,.worldinfo,#stats,progress').count(),0);assert.ok((await page.locator('#populationCount').textContent()).match(/^[\d,]+$/));assert.equal(await page.locator('#choices .choice').count(),3);assert.deepEqual(first.target,decisionLocation(theme,0).pos);
  if(variant===0){
   await page.screenshot({path:output+'/'+theme+'-'+viewport.width+'-before.png'});
   await page.locator('#fieldnotes summary').click();await page.locator('#places button').first().click();assert.equal(await page.locator('#inspectCard').isVisible(),true);await page.locator('#closeInspect').click();
-  await page.locator('#zoomIn').click();const next=await page.evaluate(()=>window.__butterflyDiagnostics().camera);assert.notDeepEqual(next,first.camera);await page.locator('#home').click();await page.locator('#fieldnotes summary').click();
+  const beforeZoom=await page.evaluate(()=>window.__butterflyDiagnostics().camera);await page.locator('#zoomIn').click();const next=await page.evaluate(()=>window.__butterflyDiagnostics().camera);assert.notDeepEqual(next,beforeZoom);await page.locator('#home').click();await page.locator('#fieldnotes summary').click();
  }
  for(let step=0;step<6;step++){
   assert.equal(await page.locator('#choices .choice').count(),3);await page.locator('#choices .choice').nth(variant).click();
   const response=page.waitForResponse(r=>r.url().endsWith('/api/choice')&&r.request().method()==='POST');
   await page.locator('#commit').click();assert.equal((await response).status(),200);
   await page.waitForFunction(({id,n})=>{const d=window.__butterflyDiagnostics?.();return d?.history.length===n&&d.features?.[id]===true;},{id:EFFECTS[theme][step][variant],n:step+1});
+  await page.waitForFunction(()=>window.__butterflyDiagnostics?.().phase==='idle');
+  if(step<5){const at=await page.evaluate(()=>window.__butterflyDiagnostics().target);assert.deepEqual(at,decisionLocation(theme,step+1).pos);}
   if(step===1){const before=await page.evaluate(()=>window.__butterflyDiagnostics().history);await page.reload();await ready(page,theme);assert.deepEqual(await page.evaluate(()=>window.__butterflyDiagnostics().history),before);}
  }
  await page.waitForFunction(()=>document.querySelector('#progress').textContent.includes('RESOLVED'));
@@ -45,14 +47,39 @@ async function run(base,theme,variant,viewport){
  console.log(theme+' variant '+variant+' complete: '+d.triangles+' triangles, '+d.calls+' draw calls; reload and daily lock passed');
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'horizontal overflow');await context.close();
 }
+async function cinematic(base,theme,viewport){
+ const ctx=await browser.newContext({viewport,reducedMotion:'no-preference'}),page=await ctx.newPage();
+ page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR',e.stack);});await page.goto(base);const first=await ready(page,theme);
+ assert.deepEqual(first.target,decisionLocation(theme,0).pos);
+ await page.screenshot({path:output+'/'+theme+'-journey-start.png'});
+ await page.locator('#choices .choice').first().click();await page.locator('#commit').click();
+ await page.waitForFunction(()=>window.__butterflyDiagnostics?.().phase==='rise');assert.equal(await page.locator('#commit').isDisabled(),true);
+ await page.waitForFunction(()=>window.__butterflyDiagnostics?.().phase==='observe');
+ await page.waitForFunction(()=>window.__butterflyDiagnostics?.().features?.["wetlands"]===true||window.__butterflyDiagnostics?.().features?.seal===true);
+ const high=await page.evaluate(()=>window.__butterflyDiagnostics());assert.ok(high.camera[1]>first.camera[1]+25);assert.equal(high.history.length,1);assert.ok(high.triangles>1000);
+ await page.screenshot({path:output+'/'+theme+'-journey-overview.png'});
+ await page.waitForFunction(()=>window.__butterflyDiagnostics?.().phase==='descend');
+ await page.waitForFunction(()=>window.__butterflyDiagnostics?.().phase==='idle'&&document.querySelector('#progress').textContent.includes('2 /'));
+ assert.deepEqual(await page.evaluate(()=>window.__butterflyDiagnostics().target),decisionLocation(theme,1).pos);
+ await page.screenshot({path:output+'/'+theme+'-journey-arrival.png'});
+ await page.locator('#choices .choice').nth(1).click();await page.locator('#commit').click();await page.waitForFunction(()=>window.__butterflyDiagnostics?.().phase==='rise');
+ await page.locator('#skip').click();
+ await page.waitForFunction(()=>window.__butterflyDiagnostics?.().phase==='idle'&&document.querySelector('#progress').textContent.includes('3 /'));
+ assert.deepEqual(await page.evaluate(()=>window.__butterflyDiagnostics().target),decisionLocation(theme,2).pos);
+ await page.reload();await ready(page,theme);assert.deepEqual(await page.evaluate(()=>window.__butterflyDiagnostics().target),decisionLocation(theme,2).pos);
+ assert.equal(await page.locator('.pin,#markers,#steps').count(),0);
+ console.log(theme+' cinematic lift, overview, descent, skip and resume passed');await ctx.close();
+}
 try{
  let base=await launch('2026-12-16',3081);
+ await cinematic(base,'river',{width:1440,height:900});
  for(let c=0;c<3;c++)await run(base,'river',c,c===0?{width:1440,height:900}:{width:390,height:844});
  const ctx=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'}),page=await ctx.newPage();
  page.on('pageerror',e=>errors.push(e.message));await page.goto(base);await ready(page,'river');await page.locator('#mode').click();await ready(page,'village');
  for(let i=0;i<3;i++){await page.locator('#choices .choice').first().click();await page.locator('#commit').click();await page.waitForFunction(n=>window.__butterflyDiagnostics?.().history.length===n,i+1);}
  await page.getByText('Restart tutorial',{exact:true}).click();assert.equal(await page.locator('#choices .choice').count(),3);await page.screenshot({path:output+'/tutorial-mobile.png'});await ctx.close();await stop();
  base=await launch('2026-12-15',3082);
+ await cinematic(base,'space',{width:390,height:844});
  for(let c=0;c<3;c++)await run(base,'space',c,c===0?{width:1440,height:900}:{width:390,height:844});
  assert.deepEqual(errors,[],'browser errors');console.log('Browser QA: all 36 daily action variants, both worlds, tutorial, reload, duplicate rejection and mobile overflow passed.');
 }finally{await browser.close();await stop();await rm(scratch,{recursive:true,force:true});}
