@@ -34,6 +34,8 @@ async function body(req){
  for await(const chunk of req){value+=chunk;if(value.length>2048)throw Error('Too large');}
  return JSON.parse(value);
 }
+// Only local test processes may select a deterministic fixture date.
+function currentDay(){const fixture=process.env.BUTTERFLY_TEST_DAY;return !process.env.VERCEL&&process.env.NODE_ENV==='test'&&/^\d{4}-\d{2}-\d{2}$/.test(fixture||'')?fixture:dayKey();}
 function view(day,history){
  const w=dailyWorld(day);
  return {day,title:w.title,theme:w.theme,intro:w.intro,labels:w.stats,total:w.steps.length,history,...play(w,history)};
@@ -43,14 +45,14 @@ export default async function handler(req,res){
   const path=new URL(req.url,'http://localhost').pathname;
   res.setHeader('X-Content-Type-Options','nosniff');
   if(path==='/api/daily'&&req.method==='GET'){
-   const id=identify(req,res),day=dayKey();
+   const id=identify(req,res),day=currentDay();
    return json(res,200,view(day,await (await store()).load(id,day)));
   }
   if(path==='/api/choice'&&req.method==='POST'){
    if(!req.headers['content-type']?.startsWith('application/json'))return json(res,415,{error:'JSON required'});
    let input;try{input=await body(req);}catch{return json(res,400,{error:'Invalid request'});}
    if(!input||typeof input!=='object')return json(res,400,{error:'Invalid request'});
-   const id=identify(req,res),day=dayKey(),w=dailyWorld(day);
+   const id=identify(req,res),day=currentDay(),w=dailyWorld(day);
    if(input.day!==day)return json(res,409,{error:'A new daily world is available. Reload.'});
    if(!Number.isInteger(input.choice)||input.choice<0||input.choice>2||!Number.isInteger(input.step)||input.step<0||input.step>=w.steps.length)return json(res,409,{error:'Decision already committed or invalid.'});
    const next=await (await store()).commit(id,day,input.step,input.choice);

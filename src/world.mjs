@@ -12,7 +12,7 @@ export function createWorld(host,markers,onInspect){
  let scene=null,model=null,theme=null,state=null,visual=null,lights=null,markerList=[],last=performance.now(),frame=0,fly=null,low=false,paused=false;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const raycaster=new T.Raycaster(),projection=new T.Vector3();
- function disposeScene(){if(model)model.dispose();if(scene){scene.traverse(o=>{if(o.isMesh&&o.geometry&&!o.geometry.userData.shared){/* cached source geometries are reused between scenes */} });}model=null;}
+ function disposeScene(){if(scene){const geometries=new Set(),materials=new Set();scene.traverse(o=>{if(o.geometry&&!o.geometry.userData.shared)geometries.add(o.geometry);if(o.material)for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(!m.userData.shared)materials.add(m);});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());}scene=null;model=null;}
  function cameraHome(){if(theme==='space'){camera.position.set(43,32,48);controls.target.set(0,0,0);}else{camera.position.set(76,70,89);controls.target.set(0,0,-2);}controls.update();}
  function resize(){const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=camera.aspect<.9?55:42;camera.updateProjectionMatrix();}
  const ro=new ResizeObserver(resize);ro.observe(host);resize();
@@ -44,5 +44,5 @@ export function createWorld(host,markers,onInspect){
  function zoom(factor){fly=null;const v=camera.position.clone().sub(controls.target).multiplyScalar(factor);v.setLength(Math.max(controls.minDistance,Math.min(controls.maxDistance,v.length())));camera.position.copy(controls.target).add(v);controls.update();}
  renderer.domElement.addEventListener('keydown',e=>{const keys={ArrowLeft:[-4,0],ArrowRight:[4,0],ArrowUp:[0,4],ArrowDown:[0,-4]};if(keys[e.key]){e.preventDefault();move(...keys[e.key]);}else if(e.key==='+'||e.key==='=')zoom(.85);else if(e.key==='-')zoom(1.18);});
  frame=requestAnimationFrame(tick);
- return {apply,inspect,home:()=>{fly=null;cameraHome();},move,zoom,skip(){fly=null;if(visual)model.apply(visual,true);},quality(value){low=value==='low';renderer.setPixelRatio(low?1:Math.min(devicePixelRatio||1,1.5));renderer.shadowMap.enabled=!low;if(lights)lights.sun.castShadow=!low;resize();},pause(value){paused=value;},destroy(){cancelAnimationFrame(frame);ro.disconnect();controls.dispose();disposeScene();renderer.dispose();markers.replaceChildren();}};
+ return {apply,inspect,diagnostics(){return {theme,history:[...(state?.history||[])],triangles:renderer.info.render.triangles,calls:renderer.info.render.calls,camera:camera.position.toArray(),...model?.snapshot()};},home:()=>{fly=null;cameraHome();},move,zoom,skip(){fly=null;if(visual)model.apply(visual,true);},quality(value){low=value==='low';renderer.setPixelRatio(low?1:Math.min(devicePixelRatio||1,1.5));renderer.shadowMap.enabled=!low;if(lights)lights.sun.castShadow=!low;resize();},pause(value){paused=value;},destroy(){cancelAnimationFrame(frame);ro.disconnect();controls.dispose();disposeScene();renderer.dispose();markers.replaceChildren();}};
 }

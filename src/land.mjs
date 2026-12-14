@@ -82,9 +82,11 @@ export function makeLand(scene,theme){
  for(let i=0;i<18;i++){const g=person([0xe0c69c,0x97aeb1,0xb69c86,0x869b76][i%4]);scene.add(g);people.push({g,t:i/18,route:i%2?townRoute:evacRoute});}
  const count=520,particles=new Float32Array(count*3);for(let i=0;i<count;i++){particles[i*3]=(random()-.5)*100;particles[i*3+1]=random()*35;particles[i*3+2]=(random()-.5)*90;}
  const rainGeo=new T.BufferGeometry();rainGeo.setAttribute('position',new T.BufferAttribute(particles,3));const rain=new T.Points(rainGeo,new T.PointsMaterial({size:.17,color:0xc6dce0,transparent:true,opacity:.55,depthWrite:false}));scene.add(rain);
- let target=null,currentFlood=.45,currentWet=.35,clock=0,weather=.8;
+ const workVehicles=[vehicle(0xb99560,true),vehicle(0xb4c6b1,true)];const workPeople=Array.from({length:4},()=>person(0xe4ba77));for(const g of [...workVehicles,...workPeople]){g.visible=false;scene.add(g);}
+ const jobs={wetlands:[-20,0,22],levees:[9,0,18],warnings:[27,0,23],release:[7,0,-31],hold:[7,0,-31],schedule:[-24,0,-17],evacuate:[17,0,22],pumps:[11,0,19],floodplain:[-16,0,23],marketOpen:[29,0,-9],marketClosed:[23,0,-8],corridors:[23,0,5],reinforce:[10,0,24],absorb:[-17,0,24],community:[27,0,23],rebuild:[34,0,-18],riverbank:[-12,0,17],resilient:[24,0,30],reservoir:[-25,0,-21],electricPumps:[-19,0,-17],ration:[27,0,27],repairBridge:[11,0,-5],generator:[25,0,26],drainage:[9,0,16],mainRoute:[11,0,-5],mountainRoute:[39,0,24],supplies:[27,0,23]};
+ let target=null,currentFlood=.45,currentWet=.35,clock=0,weather=.8,work=1,job=null;
  function apply(v,instant){
-  target=v;
+  const previous=target?.ids.at(-1);target=v;const id=v.ids.at(-1);if(previous!==id||instant){job=jobs[id]||null;work=instant?1:0;}
   for(const [id,g] of Object.entries(effects)){const on=!!v.flags[id];g.userData.target=on?1:0;if(instant){g.userData.growth=on?1:0;g.visible=on;g.scale.y=on?1:.001;}}
   if(instant){currentFlood=v.flood;currentWet=v.wet;weather=v.rain;}
  }
@@ -97,7 +99,9 @@ export function makeLand(scene,theme){
    const a=g.userData; a.growth+=(a.target-a.growth)*speed;g.visible=a.growth>.012;g.scale.y=Math.max(.001,a.growth);
    if(id==='wetlands')g.scale.y=Math.max(.001,a.growth*(.7+currentWet*.35));
   }
-  if(motion)clock+=dt;
+  if(motion)clock+=dt;work=motion?Math.min(1,work+dt*.62):1;
+  for(let i=0;i<workVehicles.length;i++){const g=workVehicles[i];g.visible=!!job;if(job){const a=Math.max(0,Math.min(1,work*1.4-i*.12)),ease=a*a*(3-2*a);g.position.set(27+(job[0]-27)*ease+i*1.5,.08,23+(job[2]-23)*ease);g.rotation.y=Math.atan2(27-job[0],23-job[2]);}}
+  for(let i=0;i<workPeople.length;i++){const g=workPeople[i];g.visible=!!job&&work>.27;if(job){const a=Math.max(0,Math.min(1,(work-.27)*1.6));g.position.set(job[0]+(i-1.5)*.65,.06,job[2]+2*(1-a)+.8);g.rotation.y=Math.PI;g.userData.legs.forEach((l,j)=>l.rotation.x=motion&&work<1?Math.sin(clock*12+i+j*Math.PI)*.45:0);}}
   const traffic=target.traffic;
   for(let i=0;i<cars.length;i++){const a=cars[i];if(motion&&traffic>.15)a.t=(a.t+dt*(.024+traffic*.012))%1;const p=a.route.getPointAt(a.t),dir=a.route.getTangentAt(a.t);a.g.position.copy(p);if(a.route===crossRoute&&Math.abs(p.x)<11&&Math.abs(p.z+5)<3)a.g.position.y=1.65;a.g.rotation.y=Math.atan2(-dir.x,-dir.z);a.g.visible=i<Math.max(1,Math.round(traffic*8));}
   for(let i=0;i<people.length;i++){const a=people[i],r=target.evacuating?evacRoute:a.route;if(motion)a.t=(a.t+dt*(target.evacuating?.034:.014))%1;const p=r.getPointAt(a.t),d=r.getTangentAt(a.t);a.g.position.set(p.x+(i%3)*.38,p.y,p.z+.9);a.g.rotation.y=Math.atan2(d.x,d.z);a.g.userData.legs.forEach((l,j)=>l.rotation.x=motion?Math.sin(clock*9+i+j*Math.PI)*.35:0);}
@@ -106,5 +110,5 @@ export function makeLand(scene,theme){
   if(rain.visible){for(let i=0;i<count;i++){particles[i*3+1]-=dt*(9+weather*9);particles[i*3]+=.7*dt;if(particles[i*3+1]<0){particles[i*3+1]=35;particles[i*3]=(random()-.5)*100;}}rainGeo.attributes.position.needsUpdate=true;}
   if(village)for(const id of ['mainRoute','mountainRoute','supplies']){const g=effects[id];if(g?.visible){const p=(id==='mountainRoute'?townRoute:crossRoute).getPointAt((clock*.03+.2)%1);g.position.set(p.x,p.y,p.z);}}
  }
- return {apply,tick,dispose(){rainGeo.dispose();}};
+ return {apply,tick,snapshot(){return {features:Object.fromEntries(Object.entries(effects).map(([k,g])=>[k,g.visible])),flood:currentFlood,weather,traffic:target?.traffic};}};
 }

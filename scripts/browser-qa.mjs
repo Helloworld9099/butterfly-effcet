@@ -1,0 +1,58 @@
+import {chromium} from 'playwright';
+import {spawn} from 'node:child_process';
+import {mkdtemp,mkdir,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import assert from 'node:assert/strict';
+import {EFFECTS} from '../public/world-state.mjs';
+const scratch=await mkdtemp(join(tmpdir(),'butterfly-qa-'));const output='qa-screenshots';await mkdir(output,{recursive:true});
+const browser=await chromium.launch({headless:true,args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
+const errors=[];let server;
+async function launch(day,port){
+ server=spawn(process.execPath,['server.mjs'],{env:{...process.env,VERCEL:'',BLOB_READ_WRITE_TOKEN:'',NODE_ENV:'test',BUTTERFLY_TEST_DAY:day,DB_PATH:join(scratch,day+'.sqlite'),PORT:String(port)},stdio:'inherit'});
+ const base='http://127.0.0.1:'+port;
+ for(let i=0;i<50;i++){try{const r=await fetch(base+'/');if(r.ok)return base;}catch{}await new Promise(r=>setTimeout(r,150));}
+ throw Error('Local server did not start');
+}
+async function stop(){if(server){const s=server;server=null;if(s.exitCode===null){const exit=new Promise(resolve=>s.once('exit',resolve));s.kill('SIGTERM');await exit;}}}
+async function ready(page,theme){
+ await page.waitForFunction(t=>{const d=window.__butterflyDiagnostics?.();return d?.theme===t&&d.triangles>1000;},theme,{timeout:40000});
+ const d=await page.evaluate(()=>window.__butterflyDiagnostics());assert.ok(d.triangles>1000);return d;
+}
+async function run(base,theme,variant,viewport){
+ const context=await browser.newContext({viewport,reducedMotion:'reduce'});const page=await context.newPage();
+ page.on('pageerror',e=>errors.push(e.message));await page.goto(base);
+ const first=await ready(page,theme);assert.equal(await page.locator('#choices .choice').count(),3);
+ if(variant===0){
+  await page.screenshot({path:output+'/'+theme+'-'+viewport.width+'-before.png'});
+  await page.locator('#fieldnotes summary').click();await page.locator('#places button').first().click();assert.equal(await page.locator('#inspectCard').isVisible(),true);await page.locator('#closeInspect').click();
+  await page.locator('#zoomIn').click();const next=await page.evaluate(()=>window.__butterflyDiagnostics().camera);assert.notDeepEqual(next,first.camera);await page.locator('#home').click();await page.locator('#fieldnotes summary').click();
+ }
+ for(let step=0;step<6;step++){
+  assert.equal(await page.locator('#choices .choice').count(),3);await page.locator('#choices .choice').nth(variant).click();
+  const response=page.waitForResponse(r=>r.url().endsWith('/api/choice')&&r.request().method()==='POST');
+  await page.locator('#commit').click();assert.equal((await response).status(),200);
+  await page.waitForFunction(({id,n})=>{const d=window.__butterflyDiagnostics?.();return d?.history.length===n&&d.features?.[id]===true;},{id:EFFECTS[theme][step][variant],n:step+1});
+  if(step===1){const before=await page.evaluate(()=>window.__butterflyDiagnostics().history);await page.reload();await ready(page,theme);assert.deepEqual(await page.evaluate(()=>window.__butterflyDiagnostics().history),before);}
+ }
+ await page.waitForFunction(()=>document.querySelector('#progress').textContent.includes('RESOLVED'));
+ assert.equal(await page.locator('#commit').isVisible(),false);
+ const persisted=await context.request.get(base+'/api/daily');const data=await persisted.json();assert.equal(data.complete,true);assert.equal(data.history.length,6);
+ const duplicate=await context.request.post(base+'/api/choice',{data:{day:data.day,step:0,choice:1}});assert.equal(duplicate.status(),409);
+ const d=await page.evaluate(()=>window.__butterflyDiagnostics());for(let i=0;i<6;i++)assert.equal(d.features[EFFECTS[theme][i][variant]],true);
+ if(variant===0){await page.screenshot({path:output+'/'+theme+'-'+viewport.width+'-after.png'});}
+ if(variant===1){await page.screenshot({path:output+'/'+theme+'-mobile-after.png'});}
+ console.log(theme+' variant '+variant+' complete: '+d.triangles+' triangles, '+d.calls+' draw calls; reload and daily lock passed');
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'horizontal overflow');await context.close();
+}
+try{
+ let base=await launch('2026-12-16',3081);
+ for(let c=0;c<3;c++)await run(base,'river',c,c===0?{width:1440,height:900}:{width:390,height:844});
+ const ctx=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'}),page=await ctx.newPage();
+ page.on('pageerror',e=>errors.push(e.message));await page.goto(base);await ready(page,'river');await page.locator('#mode').click();await ready(page,'village');
+ for(let i=0;i<3;i++){await page.locator('#choices .choice').first().click();await page.locator('#commit').click();await page.waitForFunction(n=>window.__butterflyDiagnostics?.().history.length===n,i+1);}
+ await page.getByText('Restart tutorial',{exact:true}).click();assert.equal(await page.locator('#choices .choice').count(),3);await page.screenshot({path:output+'/tutorial-mobile.png'});await ctx.close();await stop();
+ base=await launch('2026-12-15',3082);
+ for(let c=0;c<3;c++)await run(base,'space',c,c===0?{width:1440,height:900}:{width:390,height:844});
+ assert.deepEqual(errors,[],'browser errors');console.log('Browser QA: all 36 daily action variants, both worlds, tutorial, reload, duplicate rejection and mobile overflow passed.');
+}finally{await browser.close();await stop();await rm(scratch,{recursive:true,force:true});}

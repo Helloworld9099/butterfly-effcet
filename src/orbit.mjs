@@ -37,5 +37,5 @@ export function makeOrbit(scene){
   leak.visible=motion&&!target.flags.seal&&!target.flags.engineer;for(let i=0;i<120;i++){const k=(i/120+clock*.37)%1;gas.set([-15+Math.sin(i*1.7)*k*.6,2.1+k*4,2+k*4],i*3);}gasGeo.attributes.position.needsUpdate=true;
   for(let i=0;i<crew.length;i++){const g=crew[i],phase=clock*.1+i*1.1;g.position.set(Math.sin(phase)*7,2.25,Math.cos(phase)*1.15);g.rotation.y=phase;g.userData.legs.forEach((l,j)=>l.rotation.x=motion?Math.sin(clock*8+j*Math.PI+i)*.3:0);}
  }
- return {apply,tick,dispose(){gasGeo.dispose();}};
+ return {apply,tick,snapshot(){return {features:Object.fromEntries(Object.entries(effects).map(([k,g])=>[k,g.visible])),light};}};
 }

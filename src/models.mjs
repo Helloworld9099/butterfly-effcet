@@ -4,10 +4,10 @@ export const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 export function rng(seed=12){return ()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296;};}
 const materials=new Map();
 export function mat(color,extra={}){
- const key=JSON.stringify([color,extra]);if(!materials.has(key))materials.set(key,new T.MeshStandardMaterial({color,roughness:.88,...extra}));return materials.get(key);
+ const key=JSON.stringify([color,extra]);if(!materials.has(key)){const m=new T.MeshStandardMaterial({color,roughness:.88,...extra});m.userData.shared=true;materials.set(key,m);}return materials.get(key);
 }
 const geometries=new Map();
-function geo(key,create){if(!geometries.has(key))geometries.set(key,create());return geometries.get(key);}
+function geo(key,create){if(!geometries.has(key)){const g=create();g.userData.shared=true;geometries.set(key,g);}return geometries.get(key);}
 export function mesh(g,material,x=0,y=0,z=0){
  const m=new T.Mesh(g,material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;return m;
 }

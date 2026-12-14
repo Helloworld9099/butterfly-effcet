@@ -1,14 +1,16 @@
 import {worlds,play} from './engine.mjs';
 import {PLACES,inspection,visualState} from './world-state.mjs';
 const $=id=>document.getElementById(id);
-let state=null,selected=null,tutorial=false,busy=false,world=null,worldError=false,sequenceTimer=null,sequenceDone=null;
+let state=null,selected=null,tutorial=false,busy=false,world=null,sequenceTimer=null,sequenceDone=null;
 const tutorialWorld=worlds[0],reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function practice(h=[]){return {day:'Practice',title:tutorialWorld.title,theme:tutorialWorld.theme,intro:tutorialWorld.intro,labels:tutorialWorld.stats,total:tutorialWorld.steps.length,history:h,...play(tutorialWorld,h)};}
 function message(s){$('message').textContent=s;}
 function showInspection(p,text){$('inspectTitle').textContent=p.name;$('inspectText').textContent=text;$('inspectCard').hidden=false;}
+function graphicsFallback(e){try{world?.destroy();}catch{}world=null;$('scene').replaceChildren();const fallback=document.createElement('div');fallback.className='sceneLoading';fallback.textContent='3D unavailable on this device. Explore field notes and make decisions in the sidebar.';$('scene').append(fallback);console.warn('3D renderer unavailable',e);}
+function applyWorld(next,animate){if(!world)return;try{world.apply(next,animate);}catch(e){graphicsFallback(e);}}
 async function init3D(){
- try{const {createWorld}=await import('./world.bundle.js');world=createWorld($('scene'),$('markers'),showInspection);window.__butterflyWorld=world;if(state)world.apply(state,false);}
- catch(e){worldError=true;$('scene').replaceChildren();const fallback=document.createElement('div');fallback.className='sceneLoading';fallback.textContent='3D unavailable on this device. Explore field notes and make decisions in the sidebar.';$('scene').append(fallback);console.warn('3D renderer unavailable',e);}
+ try{const {createWorld}=await import('./world.bundle.js');world=createWorld($('scene'),$('markers'),showInspection);window.__butterflyDiagnostics=()=>world?.diagnostics();world.pause($('pause').checked);world.quality($('quality').value);if(state)applyWorld(state,false);}
+ catch(e){graphicsFallback(e);}
 }
 function fillStats(){
  $('stats').replaceChildren(...state.labels.map((label,i)=>{const d=document.createElement('div');d.className='stat';const row=document.createElement('div');row.className='statrow';const name=document.createElement('span');name.textContent=label;const n=document.createElement('strong');n.textContent=state.stats[i];row.append(name,n);const p=document.createElement('progress');p.max=100;p.value=state.stats[i];p.setAttribute('aria-label',label);d.append(row,p);return d;}));
@@ -25,7 +27,7 @@ function render(animate=false){
  if(state.complete&&tutorial){const b=document.createElement('button');b.textContent='Restart tutorial';b.onclick=()=>{state=practice();render();};$('choices').append(b);}
  if(!state.complete)state.next[2].forEach((option,i)=>{const b=document.createElement('button');b.type='button';b.className='choice';b.setAttribute('aria-pressed','false');const letter=document.createElement('span');letter.className='letter';letter.textContent='ABC'[i];const title=document.createElement('strong');title.textContent=option[0];b.append(letter,title);b.onclick=()=>{if(busy)return;selected=i;for(const x of $('choices').children)x.setAttribute('aria-pressed',String(x===b));$('commit').disabled=false;};$('choices').append(b);});
  $('events').replaceChildren(...state.events.map(e=>{const li=document.createElement('li'),strong=document.createElement('strong'),p=document.createElement('p');strong.textContent=e.choice;p.textContent=e.effect;li.append(strong,p);return li;}));$('historyCount').textContent=state.events.length;
- $('inspectCard').hidden=true;if(world)world.apply(state,animate);
+ $('inspectCard').hidden=true;applyWorld(state,animate);
 }
 async function load(){
  busy=true;$('mode').disabled=true;try{const r=await fetch('/api/daily',{cache:'no-store'});if(!r.ok)throw Error('Unable to load today’s world.');state=await r.json();render();}
@@ -47,7 +49,7 @@ $('commit').onclick=async()=>{
    const data=await r.json();if(!r.ok)throw Error(data.error||'Unable to save decision');state=data;
   }
   $('choices').querySelectorAll('button').forEach(b=>b.disabled=true);message('Your decision is confirmed. Watch the world respond.');
-  if(world)world.apply(state,true);fillStats();await showSequence(state.events.at(-1).effect);render(false);
+  applyWorld(state,true);fillStats();await showSequence(state.events.at(-1).effect);render(false);
  }catch(e){message(e.message+' Reload to restore your saved progress.');}
  finally{busy=false;$('mode').disabled=false;}
 };
