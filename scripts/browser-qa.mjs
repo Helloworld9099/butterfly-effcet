@@ -30,7 +30,7 @@ async function run(base,theme,variant,viewport){
  if(variant===0){
   await page.screenshot({path:output+'/'+theme+'-'+viewport.width+'-before.png'});
   await page.locator('#fieldnotes summary').click();await page.locator('#places button').first().click();assert.equal(await page.locator('#inspectCard').isVisible(),true);assert.equal(await page.locator('#places button').first().getAttribute('aria-pressed'),'true');await page.locator('#closeInspect').click();
-  const beforeZoom=await page.evaluate(()=>window.__butterflyDiagnostics().camera);await page.locator('#zoomIn').click();const next=await page.evaluate(()=>window.__butterflyDiagnostics().camera);assert.notDeepEqual(next,beforeZoom);await page.locator('#home').click();await page.locator('#fieldnotes summary').click();await page.locator('#settingsToggle').click();await page.keyboard.press('Escape');assert.equal(await page.locator('#settings').isVisible(),false);
+  const beforeZoom=await page.evaluate(()=>window.__butterflyDiagnostics().camera);await page.locator('#zoomIn').click();const next=await page.evaluate(()=>window.__butterflyDiagnostics().camera);assert.notDeepEqual(next,beforeZoom);await page.locator('#home').click();await page.locator('#fieldnotes summary').click();await page.locator('#settingsToggle').click();await page.keyboard.press('Escape');assert.equal(await page.locator('#settings').isVisible(),false);if(viewport.width>760){await page.locator('#full').click();await page.waitForFunction(()=>document.fullscreenElement===document.querySelector('#viewport'));assert.equal(await page.locator('#full').getAttribute('aria-label'),'Exit fullscreen');await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.fullscreenElement);assert.equal(await page.locator('#full').getAttribute('aria-label'),'Fullscreen world');}
  }
  for(let step=0;step<total;step++){
   assert.equal(await page.locator('#choices .choice').count(),3);if(step===0){await page.locator('#fieldnotes summary').click();await page.locator('#decisionScroll').evaluate(el=>el.scrollTop=el.scrollHeight);}await page.locator('#choices .choice').nth(variant).click();
@@ -57,7 +57,7 @@ async function cinematic(base,theme,viewport){
  assertPosition(first.target,decisionLocation(theme,0).pos);
  await page.screenshot({path:output+'/'+theme+'-journey-start.png'});
  await page.locator('#choices .choice').first().click();await page.locator('#commit').click();
- await page.waitForFunction(()=>window.__butterflyDiagnostics?.().phase==='detail');assert.equal(await page.locator('#commit').isDisabled(),true);assert.equal(await page.locator('.gesture').isVisible(),false);await page.waitForFunction(id=>window.__butterflyDiagnostics?.().features?.[id]===true,EFFECTS[theme][0][0]);await page.screenshot({path:output+'/'+theme+'-journey-detail.png'});
+ await page.waitForFunction(()=>window.__butterflyDiagnostics?.().phase==='detail');assert.equal(await page.locator('#commit').isDisabled(),true);assert.equal(await page.locator('.gesture').isVisible(),false);await page.waitForFunction(id=>window.__butterflyDiagnostics?.().features?.[id]===true,EFFECTS[theme][0][0]);if(theme==='river')await page.waitForFunction(()=>window.__butterflyDiagnostics?.().marshSpread>.1);await page.screenshot({path:output+'/'+theme+'-journey-detail.png'});
  await page.waitForFunction(()=>window.__butterflyDiagnostics?.().phase==='observe');
  await page.waitForFunction(id=>window.__butterflyDiagnostics?.().features?.[id]===true,EFFECTS[theme][0][0]);
  const high=await page.evaluate(()=>window.__butterflyDiagnostics());assert.ok(high.camera[1]>first.camera[1]+25);assert.equal(high.history.length,1);assert.ok(high.triangles>1000);
@@ -79,7 +79,7 @@ try{
  await cinematic(base,'river',{width:1440,height:900});
  for(let c=0;c<3;c++)await run(base,'river',c,c===0?{width:1440,height:900}:{width:390,height:844});
  const ctx=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'}),page=await ctx.newPage();
- page.on('pageerror',e=>errors.push(e.message));await page.goto(base);await ready(page,'river');await page.locator('#mode').click();await ready(page,'village');
+ page.on('pageerror',e=>errors.push(e.message));await page.goto(base);await ready(page,'river');await page.locator('#mode').click();await ready(page,'village');assert.equal(await page.evaluate(()=>window.__butterflyDiagnostics().terrainShape),'millbrook');assert.equal(await page.locator('#decisionScroll').evaluate(el=>el.scrollTop),0);assert.equal(await page.locator('#fieldnotes').evaluate(el=>el.open),false);
  for(let i=0;i<3;i++){await page.locator('#choices .choice').first().click();await page.locator('#commit').click();await page.waitForFunction(n=>window.__butterflyDiagnostics?.().history.length===n,i+1);}
  await page.getByText('Restart tutorial',{exact:true}).click();assert.equal(await page.locator('#choices .choice').count(),3);await page.screenshot({path:output+'/tutorial-mobile.png'});await ctx.close();await stop();
  base=await launch('2026-12-13',3082);

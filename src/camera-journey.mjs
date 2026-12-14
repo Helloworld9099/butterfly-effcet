@@ -6,7 +6,7 @@ const clamp=x=>Math.max(0,Math.min(1,x));
 const ease=x=>{const t=clamp(x);return t*t*(3-2*t);};
 const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
 const pose=(target,offset)=>({target:[...target],position:target.map((v,i)=>v+offset[i])});
-const frames={river:{wetlands:[-17,0,15],dam:[15,12,17],district:[16,13,17],market:[16,12,14],bridge:[-16,13,15],emergency:[17,12,17],farms:[-17,15,19]},village:{fields:[-18,15,17],reservoir:[12,13,17],hospital:[15,12,15],bridge:[-15,12,15]}};
+const frames={river:{wetlands:[-17,16,15],dam:[15,12,17],district:[16,13,17],market:[16,12,14],bridge:[-16,13,15],emergency:[17,12,17],farms:[-17,15,19]},village:{fields:[-18,15,17],reservoir:[12,13,17],hospital:[15,12,15],bridge:[-15,12,15]}};
 export function locationPose(theme,point,aspect=1.5){
  const mobile=aspect<.9;
  if(EXPEDITIONS[theme]){const [x,,z]=point.pos,d=Math.hypot(x,z);const k=mobile?30:26;const ox=d>5?x/d*k:18,oz=d>5?z/d*k:22;return pose(point.pos,[ox,mobile?27:23,oz]);}

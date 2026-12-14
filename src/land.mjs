@@ -3,10 +3,10 @@ import {V,mat,mesh,box,cyl,orb,group,batch,house,tree,vehicle,person,road,bridge
 import {riverX,NODES,EDGES,TOWN,CROSS,EVAC,nearestNode,shortestRoute,isBridge,safeRoadPoint} from './river-roads.mjs';
 const ramp=(v,a,b)=>Math.max(0,Math.min(1,(v-a)/(b-a)));
 function ribbon(width,level,color,material){
- const verts=[],idx=[];for(let i=0;i<=280;i++){const z=-210+i*1.5,x=riverX(z);verts.push(x-width/2,level,z,x+width/2,level,z);if(i<280){const j=i*2;idx.push(j,j+2,j+1,j+1,j+2,j+3);}}
- const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));geo.setIndex(idx);geo.computeVertexNormals();const m=mesh(geo,material||mat(color,{side:T.DoubleSide}));m.castShadow=false;return m;
+ const verts=[],idx=[],uv=[];for(let i=0;i<=280;i++){const z=-210+i*1.5,x=riverX(z),a=.24*Math.sin(z*.59),b=.21*Math.cos(z*.47);verts.push(x-width/2+a,level,z,x+width/2+b,level,z);uv.push(0,i/280,1,i/280);if(i<280){const j=i*2;idx.push(j,j+2,j+1,j+1,j+2,j+3);}}
+ const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));geo.setIndex(idx);geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.computeVertexNormals();const m=mesh(geo,material||mat(color,{side:T.DoubleSide}));m.castShadow=false;return m;
 }
-function reshapeRiver(m,width,level){const p=m.geometry.attributes.position;for(let i=0;i<=280;i++){const z=-210+i*1.5,x=riverX(z);p.setXYZ(i*2,x-width/2,level,z);p.setXYZ(i*2+1,x+width/2,level,z);}p.needsUpdate=true;m.geometry.computeBoundingSphere();}
+function reshapeRiver(m,width,level){const p=m.geometry.attributes.position;for(let i=0;i<=280;i++){const z=-210+i*1.5,x=riverX(z);p.setXYZ(i*2,x-width/2+.24*Math.sin(z*.59),level,z);p.setXYZ(i*2+1,x+width/2+.21*Math.cos(z*.47),level,z);}p.needsUpdate=true;m.geometry.computeBoundingSphere();}
 function terrain(){
  const g=new T.PlaneGeometry(440,440,180,180);g.rotateX(-Math.PI/2);const p=g.attributes.position,c=new Float32Array(p.count*3);const tint=new T.Color();
  for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),dist=Math.abs(x-riverX(z));let y=dist<6.5?-.75*(1-dist/6.5):0;
@@ -19,9 +19,12 @@ function terrain(){
 export function makeLand(scene,theme){
  const random=rng(theme==='village'?31:18),village=theme==='village',staticModels=group(),moving=[],people=[],cars=[],effects={};
  scene.add(terrain(),ribbon(17,-.04,0xbdb89a));
- const river=ribbon(12,.12,0x508c93,new T.MeshStandardMaterial({color:0x477d87,roughness:.29,metalness:.22,side:T.DoubleSide}));scene.add(river);
+ const pixels=new Uint8Array(128*128*4);for(let y=0;y<128;y++)for(let x=0;x<128;x++){const i=(y*128+x)*4,a=Math.sin(x*.18+y*.31+Math.sin(x*.1)*2),b=Math.sin(y*.63+x*.037),n=205+Math.round(17*a+9*b);pixels.set([n,n,n,255],i);}const waterTexture=new T.DataTexture(pixels,128,128,T.RGBAFormat);waterTexture.wrapS=waterTexture.wrapT=T.RepeatWrapping;waterTexture.minFilter=T.LinearFilter;waterTexture.magFilter=T.LinearFilter;waterTexture.repeat.set(1.5,14);waterTexture.needsUpdate=true;
+ const river=ribbon(12,.12,0x508c93,new T.MeshStandardMaterial({color:0x61919a,map:waterTexture,roughness:.36,metalness:.13,side:T.DoubleSide}));scene.add(river);
+ const channel=new T.Shape();for(const [i,p] of [[-16,19],[-11,19],[-6,21],[-2,23],[-2,25],[-6,27],[-12,29],[-18,28]].entries()){const x=p[0]+2,z=24-p[1];if(i===0)channel.moveTo(x,z);else channel.lineTo(x,z);}channel.closePath();const channelGeo=new T.ShapeGeometry(channel);channelGeo.rotateX(-Math.PI/2);const marshWater=mesh(channelGeo,new T.MeshStandardMaterial({color:0x6c9996,roughness:.45,transparent:true,opacity:.7,depthWrite:false,side:T.DoubleSide}),-2,.22,24);marshWater.castShadow=false;marshWater.visible=false;scene.add(marshWater);
+ let spread=0;
  // The city is deliberately laid out in legible districts, connected by real roads.
- for(const [a,b] of EDGES){const [x,z]=NODES[a],[xx,zz]=NODES[b];if(a==='-15,-5'&&b==='15,-5')continue;staticModels.add(road(Math.abs(xx-x)||2.9,Math.abs(zz-z)||2.9,(x+xx)/2,(z+zz)/2));}
+ for(const [a,b] of EDGES){const [x,z]=NODES[a],[xx,zz]=NODES[b];if(a==='-15,-5'&&b==='15,-5')continue;staticModels.add(road(Math.abs(xx-x)?Math.abs(xx-x)-2.9:2.9,Math.abs(zz-z)?Math.abs(zz-z)-2.9:2.9,(x+xx)/2,(z+zz)/2));}
  staticModels.add(bridge());
  for(const [x,z] of Object.values(NODES))staticModels.add(road(2.9,2.9,x,z));
  for(const side of [-1,1]){const a=V(side*11.5,1.64,-5),b=V(side*15,.10,-5),d=b.clone().sub(a),r=box(d.length(),.20,3.2,0x68736c,(a.x+b.x)/2,(a.y+b.y)/2-.1,-5);r.rotation.z=Math.atan2(d.y,d.x)+(side<0?Math.PI:0);staticModels.add(r);}
@@ -97,7 +100,7 @@ export function makeLand(scene,theme){
  function apply(v,instant){
   const previous=target?.ids.at(-1);target=v;const id=v.ids.at(-1);if(previous!==id||instant){job=jobs[id]||null;workRoute=job?shortestRoute('23,33',nearestNode(job[0],job[2])):null;work=instant?1:0;}
   for(const [id,g] of Object.entries(effects)){const on=!!v.flags[id];g.userData.target=on?1:0;if(instant){g.userData.growth=on?1:0;g.visible=on;g.scale.y=on?1:.001;}}
-  if(instant){currentFlood=v.flood;currentWet=v.wet;weather=v.rain;}
+  if(instant){currentFlood=v.flood;currentWet=v.wet;weather=v.rain;spread=v.flags.wetlands||v.flags.floodplain||v.flags.absorb?1:0;}
  }
  function dry(x,z){if(!safeRoadPoint(x,z,currentFlood))return false;if(isBridge(x,z))return true;return !(flood.material.opacity>.10&&Math.abs(x-13)<8.5*flood.scale.x+.5&&Math.abs(z-18)<14.5*flood.scale.z+.5);}
  function placeAgent(g,p){g.position.set(p.x,p.y,p.z);g.rotation.y=Math.atan2(-p.dx,-p.dz);}
@@ -105,12 +108,13 @@ export function makeLand(scene,theme){
   if(!target)return;const speed=motion?1-Math.exp(-dt*2.8):1;
   currentFlood+=(target.flood-currentFlood)*speed;currentWet+=(target.wet-currentWet)*speed;weather+=(target.rain-weather)*speed;
   reshapeRiver(river,10+currentFlood*7,.07+currentFlood*.18);
+  const wetTarget=target.flags.wetlands||target.flags.floodplain||target.flags.absorb?1:0;spread+=(wetTarget-spread)*speed;marshWater.visible=spread>.02;marshWater.scale.x=Math.max(.001,spread);marshWater.material.opacity=.5+spread*.2;
   flood.scale.set(Math.max(.12,currentFlood*.8-(target.flags.levees?.27:0)-(target.flags.pumps?.16:0)),1,Math.max(.1,currentFlood));flood.material.opacity=Math.max(0,currentFlood-.33)*.55;
   for(const [id,g] of Object.entries(effects)){
    const a=g.userData; a.growth+=(a.target-a.growth)*speed;g.visible=a.growth>.012;g.scale.y=Math.max(.001,a.growth);
    if(id==='wetlands')g.scale.y=Math.max(.001,a.growth*(.7+currentWet*.35));
   }
-  if(motion)clock+=dt;work=motion?Math.min(1,work+dt*.62):1;
+  if(motion)clock+=dt;waterTexture.offset.y=clock*.025;work=motion?Math.min(1,work+dt*.62):1;
   for(let i=0;i<workVehicles.length;i++){const g=workVehicles[i];g.visible=!!workRoute;if(workRoute){const p=workRoute.at(Math.max(0,Math.min(1,work*1.1-i*.13)));placeAgent(g,p);g.visible=dry(p.x,p.z);}}
   for(let i=0;i<workPeople.length;i++){const g=workPeople[i];g.visible=!!job&&work>.27;if(job){const p=workRoute.at(Math.max(0,Math.min(1,(work-.27)*1.6-i*.03)));placeAgent(g,p);g.visible=g.visible&&dry(p.x,p.z);g.userData.legs.forEach((l,j)=>l.rotation.x=motion&&work<1?Math.sin(clock*12+i+j*Math.PI)*.45:0);}}
   const traffic=target.traffic;
@@ -121,5 +125,5 @@ export function makeLand(scene,theme){
   if(rain.visible){for(let i=0;i<count;i++){particles[i*3+1]-=dt*(9+weather*9);particles[i*3]+=.7*dt;if(particles[i*3+1]<0){particles[i*3+1]=35;particles[i*3]=(random()-.5)*100;}}rainGeo.attributes.position.needsUpdate=true;}
   if(village)for(const id of ['mainRoute','mountainRoute','supplies']){const g=effects[id];if(g?.visible){const p=(id==='mountainRoute'?townRoute:crossRoute).at((clock*.03+.2)%1);placeAgent(g,p);g.visible=dry(p.x,p.z);}}
  }
- return {apply,tick,snapshot(){return {features:Object.fromEntries(Object.entries(effects).map(([k,g])=>[k,g.visible])),flood:currentFlood,weather,traffic:target?.traffic,unsafeAgents:[...cars.map(a=>a.g),...workVehicles,...people.map(a=>a.g),...workPeople].filter(g=>g.visible&&!dry(g.position.x,g.position.z)).length};}};
+ return {apply,tick,snapshot(){return {features:Object.fromEntries(Object.entries(effects).map(([k,g])=>[k,g.visible])),flood:currentFlood,marshSpread:spread,weather,traffic:target?.traffic,unsafeAgents:[...cars.map(a=>a.g),...workVehicles,...people.map(a=>a.g),...workPeople].filter(g=>g.visible&&!dry(g.position.x,g.position.z)).length};}};
 }

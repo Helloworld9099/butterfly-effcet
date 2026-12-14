@@ -27,7 +27,7 @@ function beam(a,b,width,color){
  const delta=new T.Vector3().subVectors(b,a),mid=new T.Vector3().addVectors(a,b).multiplyScalar(.5);
  const m=box(width,delta.length(),width,color,mid.x,mid.y,mid.z);m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),delta.normalize());return m;
 }
-function waterPlane(s){const g=new T.PlaneGeometry(130,126);g.rotateX(-Math.PI/2);const m=mesh(g,new T.MeshStandardMaterial({color:s.water,roughness:.34,metalness:.12,transparent:true,opacity:.93}),0,0,0);m.castShadow=false;return m;}
+function waterPlane(s){const g=new T.PlaneGeometry(470,470);g.rotateX(-Math.PI/2);const m=mesh(g,new T.MeshStandardMaterial({color:s.water,roughness:.34,metalness:.12,transparent:true,opacity:.93}),0,0,0);m.castShadow=false;return m;}
 function sitePath(theme,s,a,b){
  const len=Math.hypot(b.x-a.x,b.z-a.z),nx=(b.z-a.z)/len,nz=-(b.x-a.x)/len,N=Math.max(8,Math.ceil(len/1.5)),verts=[],indices=[],uv=[],supports=group(),seaward=s.shape==='islands'||s.shape==='volcano';
  const points=[];
@@ -106,6 +106,7 @@ function response(kind,profile){
 export function makeExpedition(scene,theme){
  const s=EXPEDITIONS[theme],random=rng(s.seed),base=group(),features={},all=s.effects.flat(),sites=new Map(s.sites.map(p=>[p.id,p]));
  const ground=groundMesh(theme,s);scene.add(ground);
+ if(s.shape!=='volcano'&&s.shape!=='islands'){const g=new T.PlaneGeometry(470,470,1,1);g.rotateX(-Math.PI/2);const outskirts=mesh(g,new T.MeshStandardMaterial({color:s.ground,roughness:1}),0,-2.6,0);outskirts.castShadow=false;scene.add(outskirts);}
  const sea=s.shape==='volcano'||s.shape==='islands'?waterPlane(s):null;if(sea)scene.add(sea);
  let detailCount=0;
  // Distinct topology, connections, and locally authored buildings.
