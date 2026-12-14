@@ -1,13 +1,17 @@
 {
   "name": "butterfly-effect",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "build": "node --test"
   },
   "engines": {
-    "node": ">=22.13"
+    "node": "22.x"
+  },
+  "dependencies": {
+    "@vercel/blob": "2.9.0"
   }
 }

@@ -1,3 +1,3 @@
-# Initial implementation
+# Progress
 
-Daily worlds use six ternary decisions (729 complete paths); Last Harvest is a three-decision repeatable tutorial. The deterministic engine has conditional effects and a validator. The Node/SQLite server persists confirmed choices by anonymous browser identity and UTC date. Anonymous cookie clearing and other devices can bypass the limit; add authenticated accounts before production. Only two daily worlds currently alternate; expand content. Browser QA and deployment remain outstanding.
+Six ternary decisions (729 paths) per daily world; Last Harvest is a three-decision repeatable tutorial. Deterministic engine and path validator. Vercel uses a private Blob store for immutable progress snapshots; local runs retain SQLite. Daily limit is per anonymous browser identity, not per account. Only two daily worlds currently alternate; expand content. Browser QA and end-to-end persistence testing remain necessary.
