@@ -1,4 +1,5 @@
 import {play} from './engine.mjs';
+import {observationsFor} from './observations.mjs';
 // These describe the existing survival model. Scores and choice deltas are
 // unchanged; the engine's actual risk remains authoritative.
 const LEGACY={
@@ -86,19 +87,8 @@ export function learningFor(w,h,run=play(w,h)){
   const payoff=lessons.map(x=>x.payoff).filter(Boolean).sort((a,b)=>b.prevented-a.prevented)[0]??null;
   return {last,lessons,payoff,briefing:null};
  }
- const i=h.length,[question,clue]=run.next;
- const authored=w.id==='harvest'?tutorialClue(h):{question,clue};
- const limits=new Map();
- for(let c=0;c<3;c++)for(const [j,t] of terms(w,i,c,h).thresholds)limits.set(j,Math.max(limits.get(j)??0,t));
- const conditions=[...limits].map(([j,t])=>({system:label(w,j),value:run.stats[j],minimum:t,status:condition(run.stats[j],t)}));
- const options=run.next[2].map((o,c)=>{
-  const projected=play(w,[...h,c]),e=projected.events.at(-1),delta=changes(w,run.stats,e.stats);
-  const risks=riskBreakdown(w,i,c,h,e.stats);
-  const warnings=[...new Set(risks.map(x=>x.system))];
-  return {gains:textChanges(delta,1),costs:textChanges(delta,-1),warning:warnings.length?'At risk: '+warnings.join(', '):null,cascade:e.cascade||null};
- });
- const extra=w.id==='delta'&&i===3?'The market relies on usable streets. Reopening all roads demands stronger flood protection than opening controlled corridors. Check the crossing and protection conditions before committing.':w.id==='delta'&&i===2&&h[0]===0?'Your restored wetlands are now part of the flood defense. Preserving wetland health reduces the risk from rising groundwater.':'';
- return {last,briefing:{question:authored.question,clue:[authored.clue,extra].filter(Boolean).join(' '),conditions,options}};
+ const question=w.id==='harvest'?tutorialClue(h).question:run.next[0];
+ return {last,briefing:{question,observations:observationsFor(w,h,run)}};
 }
 // Exact maximum final population, not a greedy choice at each step. A full
 // population is a proven upper bound, so a perfect path can end the search.

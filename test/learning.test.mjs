@@ -2,18 +2,8 @@ import {test} from 'node:test';import assert from 'node:assert/strict';
 import {worlds,play,legacyDailyWorld} from '../public/engine.mjs';
 import {learningFor,optimalRoute,riskBreakdown} from '../public/learning.mjs';
 import {DAILY_CATALOG} from '../daily-catalog.mjs';
-test('tutorial warns about power before pumping and explains the exact seven lost',()=>{
- const w=worlds[0],b=learningFor(w,[]).briefing;
- assert.match(b.clue,/at least 40/);assert.match(b.options[1].warning,/Grid capacity/);
- const run=play(w,[1]),l=learningFor(w,[1],run);
- assert.equal(run.events[0].lost,7);assert.equal(run.population.alive,233);assert.match(l.last.why,/25 \/ 100.*40/);assert.ok(l.last.gains.some(x=>x.includes('Crop')));assert.ok(l.last.costs.some(x=>x.includes('Grid')));
- assert.match(l.briefing.clue,/depleted the hospital grid/);
-});
-test('legacy river commerce exposes both benefit and protection risk',()=>{
- const w=legacyDailyWorld('2026-12-14'),h=[0,0,1];const l=learningFor(w,h);
- assert.match(l.briefing.clue,/stronger flood protection/);assert.ok(l.briefing.options[0].gains.some(x=>x.includes('resources')));assert.match(l.briefing.options[0].warning,/Flood protection/);
- const event=learningFor(w,[...h,0]).last;assert.ok(event.factors.length);assert.match(event.why,/Flood protection/);
-});
+test('tutorial observation and scoring agree',()=>{const w=worlds[0],b=learningFor(w,[]).briefing;assert.match(b.observations[0].text,/one quarter/);assert.match(b.observations.find(o=>o.id==='system-2').text,/around halfway/);assert.equal(b.options,undefined);const l=learningFor(w,[1]);assert.equal(l.last.lost,7);assert.match(l.last.why,/25 \/ 100.*40/);assert.match(l.briefing.observations[0].text,/power dial has dropped/);});
+test('river market observations reveal conditions, not an option score',()=>{const w=legacyDailyWorld('2026-12-14'),l=learningFor(w,[0,0,1]);assert.match(l.briefing.observations[0].text,/crossing inspector/);assert.equal(l.briefing.options,undefined);assert.match(learningFor(w,[0,0,1,0]).last.why,/Flood protection/);});
 for(const w of [...worlds,legacyDailyWorld('2026-12-14'),...DAILY_CATALOG])test(w.title+' explanations match risk and optimal route replays',()=>{
  for(let c=0;c<3;c++){
   const h=Array(w.steps.length).fill(c),r=play(w,h),l=learningFor(w,h,r);

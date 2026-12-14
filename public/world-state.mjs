@@ -30,11 +30,11 @@ export const PLACES={
  ]
 };
 for(const [theme,s] of Object.entries(EXPEDITIONS)){PLACES[theme]=scenePlaces(theme);EFFECTS[theme]=s.effects.map(row=>row.map(e=>e.id));}
-export function visualState(theme,history,stats,complete=false){
+export function visualState(theme,history,stats,complete=false,completedActions=null){
  const rows=EFFECTS[theme];if(!rows)throw Error('Unknown world theme');
- const ids=history.map((choice,step)=>{const id=rows[step]?.[choice];if(!id)throw Error('Unknown visual event');return id;});
+ const ids=(completedActions??history.map((choice,step)=>({choice,step}))).map(({choice,step})=>{const id=rows[step]?.[choice];if(!id)throw Error('Unknown visual event');return id;});
  const flags=Object.fromEntries(ids.map(id=>[id,true]));
- const n=history.length;
+ const n=ids.length;
  if(EXPEDITIONS[theme]){
   const stress=Math.max(0,Math.min(1,(220-stats[0]-stats[1]-stats[2])/150));
   const weather=complete?.12:Math.min(.92,.20+n*.065+stress*.32);
@@ -65,12 +65,10 @@ const targets={
 };
 export function focusFor(theme,id){if(EXPEDITIONS[theme])return EXPEDITIONS[theme].effects.flat().find(e=>e.id===id)?.site??null;return PLACES[theme]?.find(p=>p.id===targets[id])?.id??null;}
 export function inspection(theme,id,state){
- const point=PLACES[theme].find(p=>p.id===id);if(!point)return '';
- const v=visualState(theme,state.history,state.stats,state.complete);
- if(EXPEDITIONS[theme])return point.note+' '+(v.focus===id?'Your latest decision changed this location.':'Inspect the site before making your decision.');
- const context=theme==='river'?(' River pressure: '+Math.round(v.flood*100)+'%. '+(v.flags.levees?'Levees redirect water downstream. ':v.flags.wetlands?'Restored wetlands are absorbing flow. ':'')+(v.evacuating?'Evacuation teams are active.':''))
- :theme==='space'?(' Energy: '+state.stats[1]+'/100. '+(v.flags.engineer?'The engineer has repaired the leak.':v.flags.seal?'The greenhouse is isolated.':'')):' '+(v.flags.reservoir?'The reservoir has been opened.':'');
- return point.note+context;
+ const point=PLACES[theme]?.find(p=>p.id===id);if(!point)return '';
+ const objects=(state.observations||state.learning?.briefing?.observations||[]).filter(o=>o.site===id);
+ if(objects.length)return objects.map(o=>o.title+': '+o.text).join(' ');
+ return state.complete?point.name+' — final state.':'Look at the terrain and nearby structures.';
 }
 
 // Each decision belongs to a physical location; these are not map pins.
