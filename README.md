@@ -9,3 +9,9 @@ Node 22.13+; run `npm install`, `npm test`, then `npm start` and open http://loc
 ## Vercel
 
 Connect a **private** Vercel Blob store and set `BLOB_READ_WRITE_TOKEN` via the project integration. Each confirmed decision is written to an immutable step-specific blob; no filesystem persistence is required. Existing decisions cannot be overwritten. Keep the store private. Anonymous cookie identity limits attempts per browser, not per human or across devices. Blob usage is subject to plan quotas. Two daily worlds alternate until more content is authored. Tutorial is unlimited.
+
+## 3D world architecture
+
+`public/engine.mjs` is the authoritative deterministic choice engine. `public/branches.mjs` supplies conditional events with date-versioned rules. `public/world-state.mjs` maps saved choice indices to persistent visual events and inspection locations. `src/models.mjs`, `src/land.mjs`, `src/orbit.mjs`, and `src/world.mjs` implement procedural geometry, world activity, visual consequences, orbit/pan/zoom and inspection. `npm run assets` bundles Three.js locally into `public/world.bundle.js`. No CDN assets are needed. The UI still works if WebGL is unavailable. The graphics and audio controls are optional.
+
+Version 2 rules apply to daily dates on and after 2026-12-15 UTC. Existing daily histories retain their original decision semantics. The two daily worlds still rotate; additional authored worlds and more advanced assets are next.

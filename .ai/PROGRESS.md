@@ -1,3 +1,3 @@
-# Progress
+# 3D redesign
 
-Six ternary decisions (729 paths) per daily world; Last Harvest is a three-decision repeatable tutorial. Deterministic engine and path validator. Vercel uses a private Blob store for immutable progress snapshots; local runs retain SQLite. Daily limit is per anonymous browser identity, not per account. Only two daily worlds currently alternate; expand content. Browser QA and end-to-end persistence testing remain necessary.
+Implemented real Three.js world rendering with a detailed procedural river city, orbital station, and village tutorial. Stable event IDs reconstruct visual state from saved history, including all 18 choices per daily world. Versioned branching rules begin 2026-12-15 UTC; prior decision semantics are retained. Existing private Blob persistence and daily identity are unchanged. Fullscreen, orbit, zoom, inspect, reduced-motion and graphics controls included. Build runs engine and visual-state tests plus esbuild. Browser visual QA and production write verification are still required; two daily worlds alternate, per-browser identity remains the daily limit. Next: actual browser validation and artistic refinement.

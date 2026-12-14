@@ -15,7 +15,10 @@ const files={
  '/':[new URL('./public/index.html',import.meta.url),'text/html'],
  '/app.mjs':[new URL('./public/app.mjs',import.meta.url),'text/javascript'],
  '/engine.mjs':[new URL('./public/engine.mjs',import.meta.url),'text/javascript'],
- '/style.css':[new URL('./public/style.css',import.meta.url),'text/css']
+ '/style.css':[new URL('./public/style.css',import.meta.url),'text/css'],
+ '/branches.mjs':[new URL('./public/branches.mjs',import.meta.url),'text/javascript'],
+ '/world-state.mjs':[new URL('./public/world-state.mjs',import.meta.url),'text/javascript'],
+ '/world.bundle.js':[new URL('./public/world.bundle.js',import.meta.url),'text/javascript']
 };
 function json(res,status,data){res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'private, no-store'});res.end(JSON.stringify(data));}
 function identify(req,res){

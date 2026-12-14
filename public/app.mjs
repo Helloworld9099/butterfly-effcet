@@ -1,25 +1,63 @@
 import {worlds,play} from './engine.mjs';
+import {PLACES,inspection,visualState} from './world-state.mjs';
 const $=id=>document.getElementById(id);
-let state,selected=null,tutorial=false,busy=false;
-const tutorialWorld=worlds[0];
+let state=null,selected=null,tutorial=false,busy=false,world=null,worldError=false,sequenceTimer=null,sequenceDone=null;
+const tutorialWorld=worlds[0],reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function practice(h=[]){return {day:'Practice',title:tutorialWorld.title,theme:tutorialWorld.theme,intro:tutorialWorld.intro,labels:tutorialWorld.stats,total:tutorialWorld.steps.length,history:h,...play(tutorialWorld,h)};}
-async function load(){busy=true;try{const r=await fetch('/api/daily');if(!r.ok)throw Error('Could not load daily world');state=await r.json();render();}catch(e){$('message').textContent=e.message;}finally{busy=false;}}
-const scenes={
- space:'<svg viewBox="0 0 480 240"><circle cx="390" cy="55" r="34" fill="#d5c4a5"/><g fill="#c0dce0"><circle cx="40" cy="35" r="2"/><circle cx="150" cy="70" r="2"/><circle cx="320" cy="20" r="2"/><circle cx="440" cy="145" r="2"/></g><ellipse cx="240" cy="215" rx="270" ry="65" fill="#31566b"/><g stroke="#aecbd4" stroke-width="4"><path d="M90 110H390M240 65V170" fill="none"/><rect x="183" y="90" width="114" height="55" rx="15" fill="#687e86"/><rect x="50" y="84" width="100" height="52" fill="#294f73"/><rect x="330" y="84" width="100" height="52" fill="#294f73"/><path d="M75 84v52m25-52v52m25-52v52m230-52v52m25-52v52m25-52v52"/><circle cx="240" cy="117" r="17" fill="#e9c687"/></g></svg>',
- village:'<svg viewBox="0 0 480 240"><circle cx="390" cy="45" r="25" fill="#eac685"/><path d="M0 120L100 35 200 120 300 45 480 120V240H0" fill="#436650"/><path d="M0 150Q240 90 480 160V240H0" fill="#79906a"/><path d="M0 220Q180 100 480 205" stroke="#739dae" stroke-width="24" fill="none"/><g fill="#e0b78c" stroke="#344c43" stroke-width="3"><path d="M75 150v-40l30-25 30 25v40z"/><path d="M190 145v-40l30-25 30 25v40z"/><path d="M315 150v-40l30-25 30 25v40z"/></g><path d="M150 180l35 25m15-30 35 25m15-30 35 25" stroke="#e5c06e" stroke-width="5"/></svg>',
- river:'<svg viewBox="0 0 480 240"><path d="M0 90Q120 20 240 85T480 75V240H0" fill="#55745e"/><path d="M-20 180Q100 60 220 150T500 120" fill="none" stroke="#77a7b0" stroke-width="55"/><g fill="#d8bd9d" stroke="#344c43" stroke-width="3"><path d="M60 85V45l24-20 24 20v40z"/><path d="M150 95V55l24-20 24 20v40z"/><path d="M330 85V45l24-20 24 20v40z"/></g><g fill="#a9bc83"><circle cx="65" cy="205" r="22"/><circle cx="110" cy="215" r="16"/><circle cx="375" cy="205" r="25"/></g></svg>'
-};
-function render(){
- selected=null;$('mode').textContent=tutorial?'Return to daily':'Play tutorial';$('edition').textContent=tutorial?'PRACTICE / UNLIMITED':'DAILY WORLD / '+state.day;$('title').textContent=state.title;$('intro').textContent=state.intro;$('scene').innerHTML=scenes[state.theme];$('scene').className=state.theme;
- $('stats').replaceChildren(...state.labels.map((label,i)=>{const d=document.createElement('div');d.className='stat';const t=document.createElement('span');t.textContent=label+' · '+state.stats[i];const p=document.createElement('progress');p.max=100;p.value=state.stats[i];p.setAttribute('aria-label',label);d.append(t,p);return d;}));
- $('progress').textContent=state.complete?'WORLD RESOLVED':('DECISION '+(state.history.length+1)+' / '+state.total);
- $('question').textContent=state.complete?state.ending+' · '+state.score+'/100':state.next[0];$('clues').hidden=state.complete;$('clues').open=false;$('clue').textContent=state.next?.[1]||'';
- $('choices').replaceChildren();$('commit').hidden=state.complete;$('commit').disabled=true;$('share').hidden=!state.complete||tutorial;$('message').textContent=state.complete?(tutorial?'Tutorial complete. You can practice again.':'Your daily attempt is complete. Return tomorrow.'):'Choose carefully. Confirmed decisions cannot be undone.';
+function message(s){$('message').textContent=s;}
+function showInspection(p,text){$('inspectTitle').textContent=p.name;$('inspectText').textContent=text;$('inspectCard').hidden=false;}
+async function init3D(){
+ try{const {createWorld}=await import('./world.bundle.js');world=createWorld($('scene'),$('markers'),showInspection);window.__butterflyWorld=world;if(state)world.apply(state,false);}
+ catch(e){worldError=true;$('scene').replaceChildren();const fallback=document.createElement('div');fallback.className='sceneLoading';fallback.textContent='3D unavailable on this device. Explore field notes and make decisions in the sidebar.';$('scene').append(fallback);console.warn('3D renderer unavailable',e);}
+}
+function fillStats(){
+ $('stats').replaceChildren(...state.labels.map((label,i)=>{const d=document.createElement('div');d.className='stat';const row=document.createElement('div');row.className='statrow';const name=document.createElement('span');name.textContent=label;const n=document.createElement('strong');n.textContent=state.stats[i];row.append(name,n);const p=document.createElement('progress');p.max=100;p.value=state.stats[i];p.setAttribute('aria-label',label);d.append(row,p);return d;}));
+}
+function render(animate=false){
+ if(!state)return;selected=null;$('mode').textContent=tutorial?'Daily world':'Tutorial';$('edition').textContent=tutorial?'TUTORIAL / UNLIMITED':'DAILY / '+state.day;$('title').textContent=state.title;$('intro').textContent=state.intro;
+ $('stage').textContent=state.complete?'YOUR WORLD / FINAL STATE':'WORLD IN MOTION / '+(state.history.length+1);
+ fillStats();$('progress').textContent=state.complete?'WORLD RESOLVED':'DECISION '+(state.history.length+1)+' / '+state.total;
+ $('steps').replaceChildren(...Array.from({length:state.total},(_,i)=>{const x=document.createElement('i');x.className=i<state.history.length?'done':i===state.history.length?'current':'';return x;}));
+ $('question').textContent=state.complete?state.ending+' · '+state.score+'/100':state.next[0];$('brief').textContent=state.complete?'Your decisions have changed this world. Explore its final state or review your timeline.':'Explore the environment, then choose how to intervene.';
+ $('clue').textContent=state.next?.[1]||'You can continue exploring your completed world.';$('places').replaceChildren(...PLACES[state.theme].map(p=>{const b=document.createElement('button');b.type='button';b.textContent=p.name;b.onclick=()=>{if(world)world.inspect(p.id,true);else showInspection(p,inspection(state.theme,p.id,state));};return b;}));
+ $('choices').replaceChildren();$('commit').hidden=state.complete;$('commit').disabled=true;$('share').hidden=!state.complete||tutorial;
+ message(state.complete?(tutorial?'Tutorial complete. Practice again whenever you like.':'Your one daily attempt is complete. Return tomorrow.'):'Confirmed decisions cannot be undone.');
  if(state.complete&&tutorial){const b=document.createElement('button');b.textContent='Restart tutorial';b.onclick=()=>{state=practice();render();};$('choices').append(b);}
- if(!state.complete)state.next[2].forEach((opt,i)=>{const b=document.createElement('button');b.className='choice';b.textContent='ABC'[i]+'  /  '+opt[0];b.setAttribute('aria-pressed','false');b.onclick=()=>{selected=i;for(const x of $('choices').children)x.setAttribute('aria-pressed',String(x===b));$('commit').disabled=false;};$('choices').append(b);});
- $('events').replaceChildren(...state.events.map(e=>{const li=document.createElement('li');const strong=document.createElement('strong');strong.textContent=e.choice;const p=document.createElement('p');p.textContent=e.effect;li.append(strong,p);return li;}));
+ if(!state.complete)state.next[2].forEach((option,i)=>{const b=document.createElement('button');b.type='button';b.className='choice';b.setAttribute('aria-pressed','false');const letter=document.createElement('span');letter.className='letter';letter.textContent='ABC'[i];const title=document.createElement('strong');title.textContent=option[0];b.append(letter,title);b.onclick=()=>{if(busy)return;selected=i;for(const x of $('choices').children)x.setAttribute('aria-pressed',String(x===b));$('commit').disabled=false;};$('choices').append(b);});
+ $('events').replaceChildren(...state.events.map(e=>{const li=document.createElement('li'),strong=document.createElement('strong'),p=document.createElement('p');strong.textContent=e.choice;p.textContent=e.effect;li.append(strong,p);return li;}));$('historyCount').textContent=state.events.length;
+ $('inspectCard').hidden=true;if(world)world.apply(state,animate);
+}
+async function load(){
+ busy=true;$('mode').disabled=true;try{const r=await fetch('/api/daily',{cache:'no-store'});if(!r.ok)throw Error('Unable to load today’s world.');state=await r.json();render();}
+ catch(e){message(e.message+' You can still play the tutorial.');}
+ finally{busy=false;$('mode').disabled=false;}
+}
+function finishSequence(){if(sequenceTimer)clearTimeout(sequenceTimer);sequenceTimer=null;$('notice').hidden=true;const done=sequenceDone;sequenceDone=null;if(done)done();}
+async function showSequence(effect){
+ $('noticeText').textContent=effect;$('notice').hidden=false;
+ if(reduced||$('pause').checked||!world){$('notice').hidden=true;return;}
+ await new Promise(resolve=>{sequenceDone=resolve;sequenceTimer=setTimeout(finishSequence,1750);});
 }
 $('mode').onclick=()=>{if(busy)return;tutorial=!tutorial;if(tutorial){state=practice();render();}else load();};
-$('commit').onclick=async()=>{if(busy||selected===null||state.complete)return;busy=true;$('commit').disabled=true;try{if(tutorial){state=practice([...state.history,selected]);}else{const r=await fetch('/api/choice',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({day:state.day,step:state.history.length,choice:selected})});const data=await r.json();if(!r.ok)throw Error(data.error);state=data;}render();}catch(e){$('message').textContent=e.message+' Reload to restore your saved progress.';}finally{busy=false;}};
-$('share').onclick=async()=>{try{await navigator.clipboard.writeText('BUTTERFLY EFFECT / '+state.day+'\n'+state.title+'\n'+state.ending+' · '+state.score+'/100\n'+state.history.map(x=>'ABC'[x]).join(' '));$('message').textContent='Result copied.';}catch{$('message').textContent='Clipboard unavailable.';}};
-load();
+$('commit').onclick=async()=>{
+ if(busy||selected===null||!state||state.complete)return;busy=true;$('commit').disabled=true;$('mode').disabled=true;const choice=selected;
+ try{
+  if(tutorial)state=practice([...state.history,choice]);else{
+   const r=await fetch('/api/choice',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({day:state.day,step:state.history.length,choice})});
+   const data=await r.json();if(!r.ok)throw Error(data.error||'Unable to save decision');state=data;
+  }
+  $('choices').querySelectorAll('button').forEach(b=>b.disabled=true);message('Your decision is confirmed. Watch the world respond.');
+  if(world)world.apply(state,true);fillStats();await showSequence(state.events.at(-1).effect);render(false);
+ }catch(e){message(e.message+' Reload to restore your saved progress.');}
+ finally{busy=false;$('mode').disabled=false;}
+};
+$('skip').onclick=()=>{world?.skip();finishSequence();};
+$('closeInspect').onclick=()=>$('inspectCard').hidden=true;
+$('home').onclick=()=>world?.home();$('zoomIn').onclick=()=>world?.zoom(.83);$('zoomOut').onclick=()=>world?.zoom(1.2);
+$('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await $('viewport').requestFullscreen();}catch{message('Fullscreen is unavailable on this device.');}};
+$('settingsToggle').onclick=()=>{const open=$('settings').hidden;$('settings').hidden=!open;$('settingsToggle').setAttribute('aria-expanded',String(open));};
+$('quality').onchange=()=>world?.quality($('quality').value);$('pause').checked=reduced;$('pause').onchange=()=>{world?.pause($('pause').checked);if($('pause').checked){world?.skip();finishSequence();}};
+let audio=null;
+$('sound').onchange=async()=>{try{if(!$('sound').checked){await audio?.ctx.close();audio=null;return;}const ctx=new AudioContext(),buffer=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate),data=buffer.getChannelData(0);let prev=0;for(let i=0;i<data.length;i++){prev=(prev+(Math.random()*2-1)*.045)*.98;data[i]=prev;}const src=ctx.createBufferSource();src.buffer=buffer;src.loop=true;const filter=ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=state?.theme==='space'?180:1250;const gain=ctx.createGain();gain.gain.value=.12;src.connect(filter).connect(gain).connect(ctx.destination);src.start();await ctx.resume();audio={ctx,src,filter};}catch{message('Audio is not available.');$('sound').checked=false;}};
+$('share').onclick=async()=>{if(!state)return;try{await navigator.clipboard.writeText('BUTTERFLY EFFECT / '+state.day+'\n'+state.title+'\n'+state.ending+' · '+state.score+'/100\n'+state.history.map(x=>'ABC'[x]).join(' '));message('Result copied.');}catch{message('Clipboard unavailable.');}};
+init3D();load();

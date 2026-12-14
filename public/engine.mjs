@@ -1,3 +1,4 @@
+import {decisionFor} from './branches.mjs';
 export const worlds = [
   {
     "id": "harvest",
@@ -553,14 +554,14 @@ export const clamp = n => Math.max(0,Math.min(100,n));
 export const dayKey = (date = new Date()) => date.toISOString().slice(0,10);
 export function dailyWorld(day) {
  const n = Math.floor(Date.parse(day+'T00:00:00Z')/86400000);
- return worlds[1+((n%2)+2)%2];
+ return {...worlds[1+((n%2)+2)%2], rulesVersion:day >= '2026-12-15' ? 2 : 1};
 }
 export function play(world, history) {
  if(!Array.isArray(history)||history.length>world.steps.length) throw Error('Invalid history');
  let stats=[...world.initial], events=[];
  for(let i=0;i<history.length;i++){
   const c=history[i]; if(!Number.isInteger(c)||c<0||c>2) throw Error('Invalid choice');
-  const option=world.steps[i][2][c];
+  const option=decisionFor(world,history.slice(0,i),stats)[2][c];
   stats=stats.map((v,j)=>clamp(v+option[1][j]));
   let cascade='';
   if(world.id==='orbit' && i===3 && stats[1]<35){stats[0]=clamp(stats[0]-12);cascade=' Low power compromises cooling.';}
@@ -573,7 +574,7 @@ export function play(world, history) {
  const complete=history.length===world.steps.length;
  const score=Math.round(stats.reduce((a,b)=>a+b,0)/stats.length);
  const ending=score>=75&&Math.min(...stats)>=50?'Flourishing':Math.min(...stats)<25?'Fractured':score>=50?'Holding on':'Precarious';
- return {stats,events,complete,score,ending,next:complete?null:world.steps[history.length]};
+ return {stats,events,complete,score,ending,next:complete?null:decisionFor(world,history,stats)};
 }
 export function validate(world){
  let paths=0; const endings=new Set(); const scores=new Set();
