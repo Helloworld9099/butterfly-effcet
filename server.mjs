@@ -35,7 +35,7 @@ function view(day,history){
  const w=dailyWorld(day);
  return {day,title:w.title,theme:w.theme,intro:w.intro,labels:w.stats,total:w.steps.length,history,...play(w,history)};
 }
-export async function handler(req,res){
+export default async function handler(req,res){
  try{
   const path=new URL(req.url,'http://localhost').pathname;
   res.setHeader('X-Content-Type-Options','nosniff');
@@ -66,4 +66,4 @@ export async function handler(req,res){
   res.end();
  }
 }
-createServer(handler).listen(Number(process.env.PORT||3000));
+if(!process.env.VERCEL) createServer(handler).listen(Number(process.env.PORT||3000));
