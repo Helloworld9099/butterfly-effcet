@@ -29,20 +29,20 @@ async function run(base,theme,variant,viewport){
  let first;try{first=await ready(page,theme);}catch(e){console.error(await page.evaluate(()=>({diagnostics:window.__butterflyDiagnostics?.(),scene:document.querySelector('#scene').innerText})));await page.screenshot({path:output+'/failure-'+theme+'.png'});throw e;}assert.equal(await page.locator('#edition,#stage,.worldinfo,#stats,progress').count(),0);assert.ok((await page.locator('#populationCount').textContent()).match(/^[\d,]+$/));assert.equal(await page.locator('#choices .choice').count(),3);assertPosition(first.target,decisionLocation(theme,0).pos);if(EXPEDITIONS[theme]){assert.equal(first.terrainShape,EXPEDITIONS[theme].shape);assert.equal(first.siteCount,10);assert.ok(first.detailCount>=200);}
  if(variant===0){
   await page.screenshot({path:output+'/'+theme+'-'+viewport.width+'-before.png'});
-  await page.locator('#fieldnotes summary').click();await page.locator('#places button').first().click();assert.equal(await page.locator('#inspectCard').isVisible(),true);await page.locator('#closeInspect').click();
-  const beforeZoom=await page.evaluate(()=>window.__butterflyDiagnostics().camera);await page.locator('#zoomIn').click();const next=await page.evaluate(()=>window.__butterflyDiagnostics().camera);assert.notDeepEqual(next,beforeZoom);await page.locator('#home').click();await page.locator('#fieldnotes summary').click();
+  await page.locator('#fieldnotes summary').click();await page.locator('#places button').first().click();assert.equal(await page.locator('#inspectCard').isVisible(),true);assert.equal(await page.locator('#places button').first().getAttribute('aria-pressed'),'true');await page.locator('#closeInspect').click();
+  const beforeZoom=await page.evaluate(()=>window.__butterflyDiagnostics().camera);await page.locator('#zoomIn').click();const next=await page.evaluate(()=>window.__butterflyDiagnostics().camera);assert.notDeepEqual(next,beforeZoom);await page.locator('#home').click();await page.locator('#fieldnotes summary').click();await page.locator('#settingsToggle').click();await page.keyboard.press('Escape');assert.equal(await page.locator('#settings').isVisible(),false);
  }
  for(let step=0;step<total;step++){
-  assert.equal(await page.locator('#choices .choice').count(),3);await page.locator('#choices .choice').nth(variant).click();
+  assert.equal(await page.locator('#choices .choice').count(),3);if(step===0){await page.locator('#fieldnotes summary').click();await page.locator('#decisionScroll').evaluate(el=>el.scrollTop=el.scrollHeight);}await page.locator('#choices .choice').nth(variant).click();
   const response=page.waitForResponse(r=>r.url().endsWith('/api/choice')&&r.request().method()==='POST');
   await page.locator('#commit').click();assert.equal((await response).status(),200);
   await page.waitForFunction(({id,n})=>{const d=window.__butterflyDiagnostics?.();return d?.history.length===n&&d.features?.[id]===true;},{id:EFFECTS[theme][step][variant],n:step+1});
-  await page.waitForFunction(()=>window.__butterflyDiagnostics?.().phase==='idle');
+  await page.waitForFunction(()=>window.__butterflyDiagnostics?.().phase==='idle'&&!document.querySelector('#fieldnotes').open);assert.equal(await page.locator('#decisionScroll').evaluate(el=>el.scrollTop),0);if(theme==='river')assert.equal(await page.evaluate(()=>window.__butterflyDiagnostics().unsafeAgents),0);
   if(step<total-1){const at=await page.evaluate(()=>window.__butterflyDiagnostics().target);assertPosition(at,decisionLocation(theme,step+1).pos);}
   if(step===1){const before=await page.evaluate(()=>window.__butterflyDiagnostics().history);await page.reload();await ready(page,theme);assert.deepEqual(await page.evaluate(()=>window.__butterflyDiagnostics().history),before);}
  }
  await page.waitForFunction(()=>document.querySelector('#progress').textContent.includes('RESOLVED'));
- assert.equal(await page.locator('#commit').isVisible(),false);
+ assert.equal(await page.locator('#commit').isVisible(),false);assert.equal(await page.locator('#history').evaluate(el=>el.open),true);assert.equal(await page.locator('#lossSummary').isVisible(),true);
  const persisted=await context.request.get(base+'/api/daily');const data=await persisted.json();assert.equal(data.complete,true);assert.equal(data.history.length,total);assert.equal(await page.locator('#populationCount').textContent(),data.population.alive.toLocaleString('en-US'));assert.ok(data.population.alive<=data.population.initial);
  const duplicate=await context.request.post(base+'/api/choice',{data:{day:data.day,step:0,choice:1}});assert.equal(duplicate.status(),409);
  const d=await page.evaluate(()=>window.__butterflyDiagnostics());for(let i=0;i<total;i++)assert.equal(d.features[EFFECTS[theme][i][variant]],true);
@@ -57,7 +57,7 @@ async function cinematic(base,theme,viewport){
  assertPosition(first.target,decisionLocation(theme,0).pos);
  await page.screenshot({path:output+'/'+theme+'-journey-start.png'});
  await page.locator('#choices .choice').first().click();await page.locator('#commit').click();
- await page.waitForFunction(()=>window.__butterflyDiagnostics?.().phase==='rise');assert.equal(await page.locator('#commit').isDisabled(),true);
+ await page.waitForFunction(()=>window.__butterflyDiagnostics?.().phase==='detail');assert.equal(await page.locator('#commit').isDisabled(),true);assert.equal(await page.locator('.gesture').isVisible(),false);await page.waitForFunction(id=>window.__butterflyDiagnostics?.().features?.[id]===true,EFFECTS[theme][0][0]);await page.screenshot({path:output+'/'+theme+'-journey-detail.png'});
  await page.waitForFunction(()=>window.__butterflyDiagnostics?.().phase==='observe');
  await page.waitForFunction(id=>window.__butterflyDiagnostics?.().features?.[id]===true,EFFECTS[theme][0][0]);
  const high=await page.evaluate(()=>window.__butterflyDiagnostics());assert.ok(high.camera[1]>first.camera[1]+25);assert.equal(high.history.length,1);assert.ok(high.triangles>1000);
@@ -66,7 +66,7 @@ async function cinematic(base,theme,viewport){
  await page.waitForFunction(()=>window.__butterflyDiagnostics?.().phase==='idle'&&document.querySelector('#progress').textContent.includes('2 /'));
  assertPosition(await page.evaluate(()=>window.__butterflyDiagnostics().target),decisionLocation(theme,1).pos);
  await page.screenshot({path:output+'/'+theme+'-journey-arrival.png'});
- await page.locator('#choices .choice').nth(1).click();await page.locator('#commit').click();await page.waitForFunction(()=>window.__butterflyDiagnostics?.().phase==='rise');
+ await page.locator('#choices .choice').nth(1).click();await page.locator('#commit').click();await page.waitForFunction(()=>['approach','detail','rise'].includes(window.__butterflyDiagnostics?.().phase));
  await page.locator('#skip').click();
  await page.waitForFunction(()=>window.__butterflyDiagnostics?.().phase==='idle'&&document.querySelector('#progress').textContent.includes('3 /'));
  assertPosition(await page.evaluate(()=>window.__butterflyDiagnostics().target),decisionLocation(theme,2).pos);

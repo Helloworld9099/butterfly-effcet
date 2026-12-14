@@ -7,12 +7,12 @@ export const EFFECTS={
 };
 export const PLACES={
  river:[
- {id:'wetlands',name:'Wetland reserve',pos:[-19,1,22],note:'Wetlands slow floodwater. Healthy vegetation reduces downstream exposure; restoration consumes funds.'},
- {id:'dam',name:'Reservoir gates',pos:[0,3,-34],note:'Releasing water eases reservoir pressure but raises downstream water. Holding it protects the town while stressing the reservoir.'},
- {id:'district',name:'Lower district',pos:[14,2,18],note:'Low-lying homes depend on wetlands, barriers and emergency preparation. Evacuating residents sacrifices resources.'},
+ {id:'wetlands',name:'Wetland reserve',pos:[-15,0.4,24],note:'Wetlands slow floodwater. Healthy vegetation reduces downstream exposure; restoration consumes funds.'},
+ {id:'dam',name:'Reservoir gates',pos:[0,1.8,-33],note:'Releasing water eases reservoir pressure but raises downstream water. Holding it protects the town while stressing the reservoir.'},
+ {id:'district',name:'Lower district',pos:[19,1.6,18],note:'Low-lying homes depend on wetlands, barriers and emergency preparation. Evacuating residents sacrifices resources.'},
  {id:'market',name:'Market square',pos:[29,2,-9],note:'Commerce replenishes supplies. Opening flooded streets puts people at risk; safe corridors trade throughput for safety.'},
  {id:'bridge',name:'River crossing',pos:[0,3,-5],note:'This crossing connects farms to the city. High water and redirected flow threaten access.'},
- {id:'emergency',name:'Response depot',pos:[27,2,23],note:'Crews and vehicles depend on resources. Warning residents early improves evacuation readiness.'},
+ {id:'emergency',name:'Response depot',pos:[22,2,13],note:'Crews and vehicles depend on resources. Warning residents early improves evacuation readiness.'},
  {id:'farms',name:'Farmland',pos:[-24,1,-18],note:'Farmers need water, but releasing it too quickly increases the flood crest.'}
  ],
  space:[
@@ -23,10 +23,10 @@ export const PLACES={
  {id:'dock',name:'Docking port',pos:[0,1,-9],note:'Docking and emergency transfers require functioning systems and crew coordination.'}
  ],
  village:[
- {id:'fields',name:'Crop fields',pos:[-23,1,-15],note:'Crops need irrigation. Pumps consume electricity, while the reservoir can flood the road.'},
- {id:'reservoir',name:'Reservoir',pos:[0,2,-34],note:'Opening the reservoir helps crops but floods the main road.'},
+ {id:'fields',name:'Crop fields',pos:[-21,1,-10],note:'Crops need irrigation. Pumps consume electricity, while the reservoir can flood the road.'},
+ {id:'reservoir',name:'Reservoir',pos:[-22,1,-30],note:'Opening the reservoir helps crops but floods the main road.'},
  {id:'hospital',name:'Hospital',pos:[27,2,23],note:'The generator stabilizes power but consumes scarce fuel.'},
- {id:'bridge',name:'Bridge',pos:[0,2,-5],note:'Food deliveries depend on access and fuel. The mountain road is an alternative.'}
+ {id:'bridge',name:'Bridge',pos:[0,1,4],note:'Food deliveries depend on access and fuel. The mountain road is an alternative.'}
  ]
 };
 for(const [theme,s] of Object.entries(EXPEDITIONS)){PLACES[theme]=scenePlaces(theme);EFFECTS[theme]=s.effects.map(row=>row.map(e=>e.id));}
