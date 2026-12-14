@@ -9,18 +9,18 @@ function showInspection(p,text){$('inspectTitle').textContent=p.name;$('inspectT
 function graphicsFallback(e){try{world?.destroy();}catch{}world=null;$('scene').replaceChildren();const fallback=document.createElement('div');fallback.className='sceneLoading';fallback.textContent='3D unavailable on this device. Explore field notes and make decisions in the sidebar.';$('scene').append(fallback);console.warn('3D renderer unavailable',e);}
 function applyWorld(next,animate){if(!world)return;try{world.apply(next,animate);}catch(e){graphicsFallback(e);}}
 async function init3D(){
- try{const {createWorld}=await import('./world.bundle.js');world=createWorld($('scene'),$('markers'),showInspection);window.__butterflyDiagnostics=()=>world?.diagnostics();world.pause($('pause').checked);world.quality($('quality').value);if(state)applyWorld(state,false);}
+ try{const {createWorld}=await import('./world.bundle.js');world=createWorld($('scene'),$('markers'),showInspection,graphicsFallback);window.__butterflyDiagnostics=()=>world?.diagnostics();world.pause($('pause').checked);world.quality($('quality').value);if(state)applyWorld(state,false);}
  catch(e){graphicsFallback(e);}
 }
 function fillStats(){
  $('stats').replaceChildren(...state.labels.map((label,i)=>{const d=document.createElement('div');d.className='stat';const row=document.createElement('div');row.className='statrow';const name=document.createElement('span');name.textContent=label;const n=document.createElement('strong');n.textContent=state.stats[i];row.append(name,n);const p=document.createElement('progress');p.max=100;p.value=state.stats[i];p.setAttribute('aria-label',label);d.append(row,p);return d;}));
 }
 function render(animate=false){
- if(!state)return;selected=null;$('mode').textContent=tutorial?'Daily world':'Tutorial';$('edition').textContent=tutorial?'TUTORIAL / UNLIMITED':'DAILY / '+state.day;$('title').textContent=state.title;$('intro').textContent=state.intro;
- $('stage').textContent=state.complete?'YOUR WORLD / FINAL STATE':'WORLD IN MOTION / '+(state.history.length+1);
+ if(!state)return;selected=null;$('mode').textContent=tutorial?'Daily world':'Tutorial';$('title').textContent=state.title;
+
  fillStats();$('progress').textContent=state.complete?'WORLD RESOLVED':'DECISION '+(state.history.length+1)+' / '+state.total;
  $('steps').replaceChildren(...Array.from({length:state.total},(_,i)=>{const x=document.createElement('i');x.className=i<state.history.length?'done':i===state.history.length?'current':'';return x;}));
- $('question').textContent=state.complete?state.ending+' · '+state.score+'/100':state.next[0];$('brief').textContent=state.complete?'Your decisions have changed this world. Explore its final state or review your timeline.':'Explore the environment, then choose how to intervene.';
+ $('question').textContent=state.complete?state.ending+' · '+state.score+'/100':state.next[0];$('brief').textContent=state.complete?'Your decisions have changed this world. Explore its final state or review your timeline.':state.intro;
  $('clue').textContent=state.next?.[1]||'You can continue exploring your completed world.';$('places').replaceChildren(...PLACES[state.theme].map(p=>{const b=document.createElement('button');b.type='button';b.textContent=p.name;b.onclick=()=>{if(world)world.inspect(p.id,true);else showInspection(p,inspection(state.theme,p.id,state));};return b;}));
  $('choices').replaceChildren();$('commit').hidden=state.complete;$('commit').disabled=true;$('share').hidden=!state.complete||tutorial;
  message(state.complete?(tutorial?'Tutorial complete. Practice again whenever you like.':'Your one daily attempt is complete. Return tomorrow.'):'Confirmed decisions cannot be undone.');

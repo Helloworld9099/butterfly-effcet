@@ -21,8 +21,8 @@ async function ready(page,theme){
 }
 async function run(base,theme,variant,viewport){
  const context=await browser.newContext({viewport,reducedMotion:'reduce'});const page=await context.newPage();
- page.on('pageerror',e=>errors.push(e.message));await page.goto(base);
- const first=await ready(page,theme);assert.equal(await page.locator('#choices .choice').count(),3);
+ page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR',e.stack);});page.on('console',m=>{if(['error','warning'].includes(m.type()))console.log('BROWSER',m.text());});await page.goto(base);
+ let first;try{first=await ready(page,theme);}catch(e){console.error(await page.evaluate(()=>({diagnostics:window.__butterflyDiagnostics?.(),scene:document.querySelector('#scene').innerText})));await page.screenshot({path:output+'/failure-'+theme+'.png'});throw e;}assert.equal(await page.locator('#edition,#stage,.worldinfo').count(),0);assert.equal(await page.locator('#choices .choice').count(),3);
  if(variant===0){
   await page.screenshot({path:output+'/'+theme+'-'+viewport.width+'-before.png'});
   await page.locator('#fieldnotes summary').click();await page.locator('#places button').first().click();assert.equal(await page.locator('#inspectCard').isVisible(),true);await page.locator('#closeInspect').click();
