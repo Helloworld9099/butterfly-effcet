@@ -26,7 +26,7 @@ export function mountStrategy(panel,state,plan,hooks){
   panel.append(el('h3','Your timeline'));renderTimeline(panel,spec,state.plan);
   const log=el('div',undefined,'strategyLog');
   for(const event of state.events)log.append(eventCard(event));
-  panel.append(log);return;
+  const history=el('details',undefined,'forecast strategyHistory');history.open=true;history.append(el('summary','Consequence timeline'),log);const bottom=el('div',undefined,'bottomDetails');bottom.append(history);panel.append(bottom);return;
  }
  panel.append(el('p','CITY MANAGEMENT','kicker'),el('h2',spec.days+'-day response plan'));
  const timeline=el('section',undefined,'planningTimeline');timeline.append(el('h3','Crew schedule · 2 available'));const chart=el('div');timeline.append(chart);
@@ -34,14 +34,17 @@ export function mountStrategy(panel,state,plan,hooks){
  const navigation=el('nav',undefined,'decisionNavigation');navigation.setAttribute('aria-label','Decision locations');
  const previous=button('←',()=>go(active-1),'decisionArrow'),next=button('→',()=>go(active+1),'decisionArrow');
  previous.setAttribute('aria-label','Previous decision');next.setAttribute('aria-label','Next decision');
- const location=el('select');location.setAttribute('aria-label','Jump to decision');navigation.append(previous,location,next);panel.append(navigation);
+ const location=el('select');location.setAttribute('aria-label','Jump to decision');navigation.append(previous,location,next);
  const cards=el('div',undefined,'taskCards');panel.append(cards);
- const drafts=plan.map(a=>a?{...a}:{choice:null,start:null}),cardList=[],optionList=[];
+ const drafts=plan.map(a=>a?{...a}:{choice:null,start:null}),cardList=[],optionList=[],timeRows=[];
  let active=0;
  function go(index,move=true){
+  const focused=navigation.contains(document.activeElement)?document.activeElement:null;
   active=(index+spec.tasks.length)%spec.tasks.length;
+  cardList[active].insertBefore(navigation,timeRows[active]);
   cardList.forEach((card,i)=>{card.hidden=i!==active;});
   location.value=String(active);
+  if(focused)focused.focus({preventScroll:true});
   if(move)hooks.visit?.(spec.tasks[active].site);
  }
  location.onchange=()=>go(Number(location.value));
@@ -88,16 +91,15 @@ export function mountStrategy(panel,state,plan,hooks){
   function shift(delta){const a=drafts[i];if(a.choice===null||a.start===null)return;a.start=Math.max(0,Math.min(spec.horizon-task.options[a.choice].duration,a.start+delta));start.value=String(a.start);syncTime();refresh();}
   start.onchange=()=>{drafts[i].start=start.value===''?null:Number(start.value);syncTime();refresh();};
   const shiftRow=el('div',undefined,'scheduleShifts');shiftRow.append(earlier,later);
-  timeRow.append(start,shiftRow,finish,clear);card.append(options,timeRow);cards.append(card);cardList.push(card);
+  timeRow.append(start,shiftRow,finish,clear);card.append(options,timeRow);cards.append(card);cardList.push(card);timeRows.push(timeRow);
   const option=new Option(task.location,String(i));location.append(option);optionList.push(option);populate();
  }
  panel.append(agenda);
- const resources=el('details',undefined,'forecast');resources.append(el('summary','Infrastructure & reserves'));
- for(const o of state.observations.filter(o=>o.id.startsWith('system-')))resources.append(button(o.title,()=>hooks.inspect(o.id),'inspectResource'));
- panel.append(resources);
+ const resources=el('details',undefined,'forecast');resources.append(el('summary','Investigate locations ↗'));
+ for(const o of state.observations)resources.append(button(o.title,()=>hooks.inspect(o.id),'inspectResource'));
  const forecast=el('details',undefined,'forecast');forecast.append(el('summary','Crisis forecast'));
  for(const task of spec.tasks){const row=el('div',undefined,'forecastRow');row.append(el('time',dayLabel(task.deadline)),el('span',task.question),button('View',()=>go(task.id),'smallAction'));forecast.append(row);}
- panel.append(forecast);go(0,false);refresh();
+ const bottom=el('div',undefined,'bottomDetails');bottom.append(forecast,resources);panel.append(bottom);go(0,false);refresh();
 }
 export function eventCard(e){
  const row=el('div',undefined,'strategyEvent '+e.type);row.append(el('span',dayLabel(e.time)+' · '+({start:'WORK STARTED',finish:'WORK COMPLETED',hazard:'CRISIS EVENT'}[e.type]),'kicker'),el('strong',e.choice),el('p',e.effect));

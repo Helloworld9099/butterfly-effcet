@@ -14,7 +14,7 @@ async function setPlan(page,plan){for(let i=0;i<plan.length;i++){await page.getB
 async function strategy(base,w,index){
  const viewport=index%2?{width:390,height:844}:{width:1440,height:900};const {ctx,page}=await open(base,viewport,index===0?'no-preference':'reduce');
  try{
-  const d=await ready(page,w.theme);assert.equal(d.observations,13);assert.equal(await page.locator('.taskCard').count(),10);assert.equal(await page.locator('.taskCard:visible').count(),1);assert.equal(await page.locator('.taskCard:visible .orderChoice').count(),3);
+  const d=await ready(page,w.theme);assert.equal(d.observations,13);assert.equal(await page.locator('.taskCard').count(),10);assert.equal(await page.locator('.taskCard:visible').count(),1);assert.equal(await page.locator('.taskCard:visible .orderChoice').count(),3);assert.equal(await page.locator('.taskCard:visible .orderChoices + .decisionNavigation .decisionArrow').count(),2);assert.equal(await page.locator('.taskCard:visible .decisionNavigation').isVisible(),true);assert.equal(await page.locator('#strategyPanel > .bottomDetails').last().locator('summary').last().textContent(),'Investigate locations ↗');
   assert.equal(await page.locator('.choiceHint,#markers,.pin').count(),0);
   assert.equal(await page.locator('#commit').isDisabled(),true);
   assert.equal((await ctx.request.get(base+'/api/optimal')).status(),403);
@@ -36,7 +36,7 @@ async function strategy(base,w,index){
    await page.getByRole('button',{name:'Skip to result',exact:true}).click();
   }
   await page.waitForFunction(()=>document.querySelector('#strategyPanel')?.textContent.includes('CRISIS RESOLVED'));
-  const saved=await (await ctx.request.get(base+'/api/daily')).json(),expected=simulateStrategy(w,plan);assert.equal(saved.population.alive,expected.population.alive);assert.ok(saved.population.alive<saved.population.initial);assert.match(await page.locator('#strategyPanel').textContent(),/Damage assessment/);assert.deepEqual(saved.plan,plan);assert.equal(await page.locator('#populationCount').textContent(),saved.population.alive.toLocaleString('en-US'));
+  const saved=await (await ctx.request.get(base+'/api/daily')).json(),expected=simulateStrategy(w,plan);assert.equal(saved.population.alive,expected.population.alive);assert.ok(saved.population.alive<saved.population.initial);assert.match(await page.locator('#strategyPanel').textContent(),/Damage assessment/);assert.equal(await page.locator('#strategyPanel > .bottomDetails .strategyHistory summary').textContent(),'Consequence timeline');assert.deepEqual(saved.plan,plan);assert.equal(await page.locator('#populationCount').textContent(),saved.population.alive.toLocaleString('en-US'));
   const final=await page.evaluate(()=>window.__butterflyDiagnostics());assert.equal(final.completedActions.length,10);for(const a of plan.map((p,i)=>({...p,step:i})))assert.equal(final.features[EFFECTS[w.theme][a.step][a.choice]],true);
   await page.getByRole('button',{name:'View optimal schedule',exact:true}).click();await page.waitForFunction(()=>document.querySelector('.optimalSchedule')?.dataset.loaded==='true');
   assert.equal((await ctx.request.post(base+'/api/plan',{data:{day:w.day,plan:best.plan}})).status(),409);
@@ -49,7 +49,7 @@ async function strategy(base,w,index){
 }
 try{
  let base=await launch('2026-12-14',3081);
- const {ctx,page}=await open(base,{width:390,height:844});await ready(page,'river');assert.equal(await page.locator('#choices .choice').count(),3);for(const copy of ['Confirmed daily decisions cannot be undone.','One world / one chance','Save as many lives as possible.','Inspect the surroundings before you decide.'])assert.ok(!(await page.locator('body').innerText()).includes(copy));assert.equal(await page.locator('.choiceHint').count(),0);assert.equal(await page.evaluate(()=>window.__butterflyDiagnostics().observations),4);
+ const {ctx,page}=await open(base,{width:390,height:844});await ready(page,'river');assert.equal(await page.locator('#choices .choice').count(),3);assert.equal(await page.locator('#decisionScroll > .bottomDetails > details').count(),2);for(const copy of ['Confirmed daily decisions cannot be undone.','One world / one chance','Save as many lives as possible.','Inspect the surroundings before you decide.'])assert.ok(!(await page.locator('body').innerText()).includes(copy));assert.equal(await page.locator('.choiceHint').count(),0);assert.equal(await page.evaluate(()=>window.__butterflyDiagnostics().observations),4);
  await page.locator('#fieldnotes summary').click();await page.locator('#places button').first().click();assert.match(await page.locator('#inspectText').textContent(),/Reeds hold pools/);await page.locator('#closeInspect').click();
  // Old edition is still an irreversible sequence and has no scheduling API.
  const r=await ctx.request.post(base+'/api/choice',{data:{day:'2026-12-14',step:0,choice:0}});assert.equal(r.status(),200);await page.reload();await ready(page,'river');assert.equal((await (await ctx.request.get(base+'/api/daily')).json()).history.length,1);
