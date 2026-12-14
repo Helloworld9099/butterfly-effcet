@@ -18,25 +18,25 @@ async function strategy(base,w,index){
   assert.equal(await page.locator('.choiceHint,#markers,.pin').count(),0);
   assert.equal(await page.locator('#commit').isDisabled(),true);
   assert.equal((await ctx.request.get(base+'/api/optimal')).status(),403);
-  const before=await (await ctx.request.get(base+'/api/daily')).json();assert.equal(before.replay,undefined);assert.equal(before.plan,null);
+  const before=await (await ctx.request.get(base+'/api/daily')).json();assert.equal(before.replay,undefined);assert.equal(before.plan,null);assert.ok(before.strategy.days>=7&&before.strategy.days<=30);assert.match(await page.locator('#strategyPanel h2').textContent(),/days/);
   for(const task of before.strategy.tasks){assert.equal(task.options.length,3);assert.ok(task.options.every(o=>o.duration>0));}
   await page.locator('.taskCard .smallAction').first().click();await page.waitForFunction(()=>!document.querySelector('#inspectCard').hidden);assert.ok((await page.locator('#inspectText').textContent()).length>20);await page.locator('#closeInspect').click();
   // A valid action selection can still violate the crew constraint.
   const best=optimalStrategy(w),bad=best.plan.map(a=>({...a,start:0}));
   assert.equal((await ctx.request.post(base+'/api/plan',{data:{day:w.day,plan:bad}})).status(),400);
-  const plan=index%2?best.plan.map((a,i)=>({...a,start:24-a.start-before.strategy.tasks[i].options[a.choice].duration})):best.plan;
+  const plan=index%2?best.plan.map((a,i)=>({...a,start:before.strategy.horizon-a.start-before.strategy.tasks[i].options[a.choice].duration})):best.plan;
   await setPlan(page,plan);assert.equal(await page.locator('#commit').isEnabled(),true);
   if(index===0){await page.reload();await ready(page,w.theme);await page.waitForFunction(()=>!document.querySelector('#commit').disabled);assert.equal(await page.locator('.taskCard').first().locator('select').nth(1).inputValue(),String(plan[0].start));}
   await page.screenshot({path:output+'/'+w.id+'-plan.png'});
   const response=page.waitForResponse(r=>r.url().endsWith('/api/plan')&&r.request().method()==='POST');await page.locator('#commit').click();assert.equal((await response).status(),200);
   if(index===0){
-   await page.waitForFunction(()=>document.querySelector('.replayClock')?.textContent.includes('Hour 2 /'));
+   await page.waitForFunction(()=>document.querySelector('.replayClock')?.textContent.includes('Day 1 /'));
    await page.locator('.strategyActions button').first().click();const time=await page.locator('.replayClock').textContent();await page.waitForTimeout(250);assert.equal(await page.locator('.replayClock').textContent(),time);
    await page.screenshot({path:output+'/'+w.id+'-replay.png'});
    await page.getByRole('button',{name:'Skip to result',exact:true}).click();
   }
   await page.waitForFunction(()=>document.querySelector('#strategyPanel')?.textContent.includes('CRISIS RESOLVED'));
-  const saved=await (await ctx.request.get(base+'/api/daily')).json(),expected=simulateStrategy(w,plan);assert.equal(saved.population.alive,expected.population.alive);assert.deepEqual(saved.plan,plan);assert.equal(await page.locator('#populationCount').textContent(),saved.population.alive.toLocaleString('en-US'));
+  const saved=await (await ctx.request.get(base+'/api/daily')).json(),expected=simulateStrategy(w,plan);assert.equal(saved.population.alive,expected.population.alive);assert.ok(saved.population.alive<saved.population.initial);assert.match(await page.locator('#strategyPanel').textContent(),/Damage assessment/);assert.deepEqual(saved.plan,plan);assert.equal(await page.locator('#populationCount').textContent(),saved.population.alive.toLocaleString('en-US'));
   const final=await page.evaluate(()=>window.__butterflyDiagnostics());assert.equal(final.completedActions.length,10);for(const a of plan.map((p,i)=>({...p,step:i})))assert.equal(final.features[EFFECTS[w.theme][a.step][a.choice]],true);
   await page.getByRole('button',{name:'View optimal schedule',exact:true}).click();await page.waitForFunction(()=>document.querySelector('.optimalSchedule')?.dataset.loaded==='true');
   assert.equal((await ctx.request.post(base+'/api/plan',{data:{day:w.day,plan:best.plan}})).status(),409);
@@ -53,7 +53,7 @@ try{
  await page.locator('#fieldnotes summary').click();await page.locator('#places button').first().click();assert.match(await page.locator('#inspectText').textContent(),/Reeds hold pools/);await page.locator('#closeInspect').click();
  // Old edition is still an irreversible sequence and has no scheduling API.
  const r=await ctx.request.post(base+'/api/choice',{data:{day:'2026-12-14',step:0,choice:0}});assert.equal(r.status(),200);await page.reload();await ready(page,'river');assert.equal((await (await ctx.request.get(base+'/api/daily')).json()).history.length,1);
- await page.locator('#mode').click();await ready(page,'village');assert.equal(await page.locator('.taskCard').count(),3);await setPlan(page,PRACTICE_SOLUTION);await page.locator('#commit').click();await page.waitForFunction(()=>document.querySelector('#strategyPanel').textContent.includes('CRISIS RESOLVED'));assert.equal(await page.locator('#populationCount').textContent(),'240');await page.getByRole('button',{name:'View optimal schedule',exact:true}).click();await page.waitForFunction(()=>document.querySelector('.optimalSchedule')?.dataset.loaded==='true');await page.getByRole('button',{name:'Plan again',exact:true}).click();assert.equal(await page.locator('.taskCard').count(),3);assert.equal(await page.locator('#commit').isDisabled(),true);await page.screenshot({path:output+'/practice-plan.png'});await ctx.close();await stop();
+ await page.locator('#mode').click();await ready(page,'village');assert.equal(await page.locator('.taskCard').count(),3);await setPlan(page,PRACTICE_SOLUTION);await page.locator('#commit').click();await page.waitForFunction(()=>document.querySelector('#strategyPanel').textContent.includes('CRISIS RESOLVED'));assert.equal(await page.locator('#populationCount').textContent(),'235');await page.getByRole('button',{name:'View optimal schedule',exact:true}).click();await page.waitForFunction(()=>document.querySelector('.optimalSchedule')?.dataset.loaded==='true');await page.getByRole('button',{name:'Plan again',exact:true}).click();assert.equal(await page.locator('.taskCard').count(),3);assert.equal(await page.locator('#commit').isDisabled(),true);await page.screenshot({path:output+'/practice-plan.png'});await ctx.close();await stop();
  for(let i=0;i<DAILY_CATALOG.length;i++){const w=DAILY_CATALOG[i];base=await launch(w.day,3090+i);await strategy(base,w,i);await stop();}
  base=await launch('2026-12-22',3100);assert.equal((await fetch(base+'/api/daily')).status,404);await stop();assert.deepEqual(errors,[]);console.log('Browser QA passed: seven strategy worlds, planning, playback, tutorial, legacy, optimal, duplicate rejection and mobile overflow.');
 }finally{await browser.close();await stop();await rm(scratch,{recursive:true,force:true});}

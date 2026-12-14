@@ -142,7 +142,7 @@ function inspectObservation(id){
 }
 function renderStrategy(){
  document.body.classList.add('strategyMode');$('strategyPanel').hidden=false;$('mode').textContent=tutorial?'Daily world':'Tutorial';$('title').textContent=state.title;fillPopulation();$('inspectCard').hidden=true;setSettings(false);
- const key=state.day+':'+state.theme;if(!draftPlan||draftKey!==key){draftPlan=Array(state.total).fill(null);draftKey=key;if(!tutorial&&!state.complete)try{const saved=JSON.parse(sessionStorage.getItem('be-plan:'+key)||'null');if(Array.isArray(saved)&&saved.length===state.total)draftPlan=saved;}catch{}}
+ const key=state.day+':'+state.theme+':v'+state.strategy.version;if(!draftPlan||draftKey!==key){draftPlan=Array(state.total).fill(null);draftKey=key;if(!tutorial&&!state.complete)try{const saved=JSON.parse(sessionStorage.getItem('be-plan:'+key)||'null');if(Array.isArray(saved)&&saved.length===state.total)draftPlan=saved;}catch{}}
  $('commit').hidden=state.complete;$('commit').disabled=true;$('commit').textContent='Submit plan & start crisis';$('share').hidden=!state.complete||tutorial;
  mountStrategy($('strategyPanel'),state,draftPlan,{inspect:inspectObservation,changed:(ok,plan)=>{$('commit').disabled=!ok;if(!tutorial)try{sessionStorage.setItem('be-plan:'+key,JSON.stringify(plan));}catch{}},replay:()=>replayStrategy(state),retry:tutorial?()=>{draftPlan=null;state=practice();render();}:null,optimal:async()=>{if(tutorial)return solutionFor(tutorialWorld,PRACTICE_SOLUTION);const r=await fetch('/api/optimal',{cache:'no-store'}),s=await r.json();if(!r.ok)throw Error(s.error);return s;}});
  message(state.complete?(tutorial?'Practice · replay anytime':'Your one daily plan is complete. Return tomorrow.'):tutorial?'Practice · plan and retry freely.':'One daily attempt. The plan is locked after submission.');
@@ -168,7 +168,7 @@ async function replayStrategy(result,alreadyBusy=false){
    while(control.paused&&!control.skip)await new Promise(r=>setTimeout(r,100));if(control.skip)break;
    update(frame);fillPopulation(frame.population);
    if(world?.applyReplay)world.applyReplay({...result,...frame,complete:false,observations:[],simulating:true});
-   await new Promise(r=>setTimeout(r,frame.events.some(e=>e.type==='hazard')?1050:650));
+   await new Promise(r=>setTimeout(r,frame.events.some(e=>e.type==='hazard')?1050:frame.events.length?650:Math.max(140,Math.min(400,8000/result.strategy.horizon))));
   }
  }finally{replayControl=null;state=result;render();if(!alreadyBusy){busy=false;$('mode').disabled=false;}}
 }
