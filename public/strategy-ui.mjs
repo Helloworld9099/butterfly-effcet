@@ -150,14 +150,12 @@ export function mountQuick(panel,state,choices,index,hooks){
  const total=state.strategy.tasks.length,selected=choices.filter(c=>c!==null).length;
  if(index===total){
   panel.append(el('p',selected+' / '+total+' DECISIONS','kicker'),el('h2','Ready to send your orders?'),el('p',replayable?'Watch the consequences immediately.':'Your results unlock with tomorrow’s world.','quickDescription'));
-  panel.append(button(replayable?'Watch the result →':'Submit today’s choices →',hooks.submit,'quickPrimary'),button('← Edit last choice',()=>hooks.go(total-1),'quickBack'));return;
+  panel.append(button(replayable?'Watch the result →':'Submit today’s choices →',hooks.submit,'quickPrimary'),button('← Back to map',()=>hooks.close(),'quickBack'));return;
  }
  const task=state.strategy.tasks[index];
- panel.append(el('p',(index+1)+' / '+total+' · '+task.location,'kicker'),el('h2',task.question));
+ const header=el('div',undefined,'quickLocationHeading');header.append(el('p',task.location,'kicker'));const close=button('×',()=>hooks.close(),'quickClose');close.setAttribute('aria-label','Close decision');header.append(close);panel.append(header,el('h2',task.question));
  const row=el('div',undefined,'quickChoices');
  task.options.forEach((o,c)=>{const b=button('',()=>hooks.choose(c),'quickChoice');b.append(el('span',o.title),el('small',dayDuration(o.duration)));b.setAttribute('aria-pressed',String(choices[index]===c));row.append(b);});
  panel.append(row);
- const nav=el('div',undefined,'quickNav');if(index>0)nav.append(button('← Previous',()=>hooks.go(index-1),'quickBack'));
- const inspect=button('Inspect this location ↗',()=>hooks.inspect('report-'+index),'quickBack');nav.append(inspect);
- if(choices[index]!==null)nav.append(button('Next →',()=>hooks.go(index+1),'quickBack'));panel.append(nav);
+ const nav=el('div',undefined,'quickNav');nav.append(button('Inspect this location ↗',()=>hooks.inspect('report-'+index),'quickBack'));panel.append(nav);
 }

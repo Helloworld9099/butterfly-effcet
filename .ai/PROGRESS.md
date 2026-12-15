@@ -33,3 +33,6 @@ After the daily calendar expires, GET /api/daily serves a labeled, full ten-task
 
 ## Short daily loop
 Simplified choice screen and automatic site dispatch, delayed server-side reveal, replayable immediate demo/practice, anonymous storage, result acknowledgement, and no daily solution before rollover. Existing manual plans retain original scoring. New daily design intentionally removes manual scheduling and the two-crew constraint in favor of local teams. The prior browser run had passed the demo checks but failed a heading assertion (`14-day` versus `/days/`); replace that suite with lifecycle checks for the new mode.
+
+## Map-first daily UI
+Previous short daily lifecycle browser run 49455620104 passed. Replaced bottom strip with full-height world, projected clickable landmark buttons, compact accessible location menu/progress and submit-on-completion. Choice side panel appears only when a location is selected; answering closes it, revisiting preserves drafts. Keyboard Escape dismisses panel; map inspection remains available. Updated browser QA for actual marker click, reverse-order decisions, reopening, panel visibility and existing rollover. No engine/storage changes.
