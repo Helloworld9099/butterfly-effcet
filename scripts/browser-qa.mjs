@@ -20,12 +20,12 @@ async function pick(page,day,h,index){
 }
 try{
  const desktop=await open(1366,900);const {page,context}=desktop;assert.deepEqual(await values(page),[50,50,50,50]);assert.equal(await page.locator('.choice').count(),3);
- assert.equal(await page.locator('.current-person').count(),1);assert.equal(await page.locator('.waiting-person').count(),4);assert.equal(await page.locator('.speech').count(),1);
+ assert.equal(await page.locator('.current-person').count(),1);assert.equal(await page.locator('.waiting-person').count(),4);assert.equal(await page.locator('.court-scene svg > g').last().getAttribute('class'),'current-person');const profiles=await page.locator('.court-scene svg > g').evaluateAll(gs=>gs.map(g=>[g.dataset.gender,g.dataset.hair,g.dataset.outfit,g.dataset.pose,g.dataset.prop].join('|')));assert.equal(new Set(profiles).size,5);assert.equal(await page.locator('.speech').count(),1);
  assert.ok(await page.locator('.track').first().evaluate(el=>el.clientHeight>el.clientWidth));
  assert.equal(await page.locator('.brand').textContent(),'Butterfly Effect');assert.ok(!(await page.locator('body').innerText()).includes('Daily reset · UTC'));assert.ok(!(await page.locator('body').innerText()).includes('Keep all four resources above zero.'));
  const effect=page.locator('.choice').first().locator('.choice-effects');assert.equal(await effect.isVisible(),false);await page.locator('.choice').first().hover();assert.equal(await effect.isVisible(),true);
- assert.equal(await page.locator('.visitor-name').textContent(),dailyVisitors(day)[0].name);await page.screenshot({path:'qa-screenshots/kingdom-desktop.png'});
- const good=find(day,false);await pick(page,day,good,0);await page.reload();assert.equal(await page.locator('.visitor-name').textContent(),dailyVisitors(day)[1].name);assert.deepEqual(await values(page),replay(day,good.slice(0,1)).values);
+ assert.equal(await page.locator('.visitor-name').textContent(),dailyVisitors(day)[0].name);await page.screenshot({path:'qa-screenshots/kingdom-desktop.png'});const firstFigure=await page.locator('.current-person').innerHTML();
+ const good=find(day,false);await pick(page,day,good,0);await page.reload();assert.equal(await page.locator('.visitor-name').textContent(),dailyVisitors(day)[1].name);assert.notEqual(await page.locator('.current-person').innerHTML(),firstFigure);assert.deepEqual(await values(page),replay(day,good.slice(0,1)).values);
  for(let i=1;i<good.length;i++)await pick(page,day,good,i);
  assert.equal(await page.locator('.choice').count(),0);assert.equal(await page.locator('.final-value').count(),4);await page.screenshot({path:'qa-screenshots/kingdom-ending.png'});await page.reload();await page.locator('#endTitle').waitFor();assert.deepEqual(await values(page),replay(day,good).values);
  await page.clock.setSystemTime(new Date(next+'T12:00:00Z'));await page.clock.runFor(15001);await page.locator('.choice').first().waitFor();assert.deepEqual(await values(page),[50,50,50,50]);assert.equal(await page.locator('.visitor-name').textContent(),dailyVisitors(next)[0].name);await context.close();

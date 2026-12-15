@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const html=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
 const source=html.split('<script>')[1].split('// UI BOOT')[0];
-const {VISITORS,dailyVisitors,replay,ending}=new Function(source+'\nreturn {VISITORS,dailyVisitors,replay,ending};')();
+const {VISITORS,dailyVisitors,replay,ending,characterProfile,character,queueLayout,courtMarkup}=new Function(source+'\nreturn {VISITORS,dailyVisitors,replay,ending,characterProfile,character,queueLayout,courtMarkup};')();
 test('single self-contained HTML, 320 different visitors and non-dominated tradeoffs',()=>{
  assert.equal(VISITORS.length,320);assert.equal(new Set(VISITORS.map(v=>v.name)).size,320);assert.equal(new Set(VISITORS.map(v=>v.request)).size,320);
  assert.doesNotMatch(html,/<script[^>]*\bsrc=|<link[^>]*stylesheet|<img\b/);
@@ -34,4 +34,19 @@ test('earlier actions produce different later requests, restrictions and discoun
  let found=null;function search(h){if(found)return;const s=replay(day,h);if(s.finished)return;if(s.next.branch?.kind==='discount'){found=s;return;}for(let c=0;c<3;c++)if(!s.next.options[c].locked)search([...h,c]);}search([]);assert.ok(found);
  const b=found.next.branch,original=dailyVisitors(day)[found.step].options[b.option];assert.equal(found.next.options[b.option].delta.find((v,i)=>v!==original.delta[i])-original.delta.find((v,i)=>v!==found.next.options[b.option].delta[i]),3);
  const legacy=replay(day,locked.history,1);assert.equal(legacy.next.branch,undefined);assert.ok(legacy.next.options.every(o=>!o.locked));
+});
+
+test('all 320 characters have distinct visual profiles and 32 occupational props',()=>{
+ const profiles=VISITORS.map(characterProfile);
+ assert.equal(new Set(profiles.map(p=>JSON.stringify(p))).size,320);
+ for(const [key,min] of [['gender',2],['hair',8],['outfit',6],['pose',5],['prop',32],['body',5]])assert.ok(new Set(profiles.map(p=>p[key])).size>=min,key);
+ for(const v of VISITORS){assert.equal(character(v,290,322,1,true),character(v,290,322,1,true));assert.match(character(v,290,322,1,true),/class="held-prop"/);}
+});
+test('single-file line recedes behind one foreground visitor',()=>{
+ const {lead,positions}=queueLayout(4);let previous=lead;
+ for(const p of positions){assert.ok(p.x>previous.x&&p.feet<previous.feet&&p.scale<previous.scale);assert.ok(p.x-previous.x<35);previous=p;}
+ const deck=dailyVisitors('2026-12-15'),svg=courtMarkup(deck,0);
+ assert.equal((svg.match(/class="current-person"/g)||[]).length,1);assert.equal((svg.match(/class="waiting-person"/g)||[]).length,4);
+ assert.ok(svg.lastIndexOf('class="current-person"')>svg.lastIndexOf('class="waiting-person"'));
+ assert.equal((courtMarkup(deck,9).match(/class="waiting-person"/g)||[]).length,0);
 });

@@ -87,6 +87,96 @@ function ending(values){
  if(values.every(n=>n>=42))return "Balanced Crown";
  return "A Kingdom Endures";
 }
+// The character is a stable, individually designed combination of geometry,
+// clothing, gesture and trade equipment. All shapes are inline vector code.
+const COURT_INK="#24364b",COURT_PAPER="#f8f4e9",COURT_GOLD="#bd862b";
+const FEMININE=new Set([0,2,4,6,8,10,11,13,15,16,18,20,21,23,25,26,28,30,32,34,36,38,40,42,44,46,47,49,51,52,54,56,57,59,61,63]);
+const ROLE_PROPS={"Miller":"flour","Tax collector":"ledger","Farmer":"wheat","Healer":"medicine","Builder":"trowel","Guard captain":"shield","Merchant":"purse","Cook":"pot","Teacher":"slate","Blacksmith":"hammer","Fisher":"fish","Carpenter":"saw","Baker":"bread","Shepherd":"crook","Librarian":"books","Miner":"pick","Gardener":"plant","Court clerk":"scroll","Harbor master":"lantern","Weaver":"yarn","Innkeeper":"mug","Messenger":"letter","Beekeeper":"honey","Stable keeper":"horseshoe","Surveyor":"ruler","Caretaker":"keys","Boatman":"oar","Tailor":"shears","Festival organizer":"flag","Brewer":"barrel","Mapmaker":"map","Potter":"vase"};
+function characterProfile(v){
+ const id=v.id, h=seedFor("visitor:"+id+":"+v.name);
+ const gender=FEMININE.has(id%64)?"woman":"man";
+ const hair=gender==="woman"?["braid","bob","bun","waves","cropped","wrap"][(h>>>3)%6]:["cropped","bald","waves","parted","beard","wrap"][(h>>>3)%6];
+ const occupational=/miller|cook|blacksmith|carpenter|baker|weaver|tailor|potter|brewer/i.test(v.role);
+ const outfit=occupational?["apron","vest","tunic"][(h>>>8)%3]:/guard|harbor/i.test(v.role)?["uniform","cloak","vest"][(h>>>8)%3]:/teacher|librarian|clerk|healer/i.test(v.role)?["robe","cloak","vest"][(h>>>8)%3]:["tunic","dress","vest","cloak","robe"][(h>>>8)%5];
+ return {gender,hair,outfit,pose:(h>>>13)%5,face:(h>>>17)%4,body:(h>>>20)%5,height:[.89,.95,1,1.04,1.08][(h>>>23)%5],coat:[COURT_PAPER,COURT_INK,COURT_GOLD][(h>>>26)%3],skin:["#f8f4e9","#e8d6b0","#d5ad70","#ad8048"][(h>>>28)%4],prop:ROLE_PROPS[v.role]??"purse",hat:(h>>>5)%4===0,mirror:(h>>>12)%2===1};
+}
+function heldProp(kind,x,y){
+ const I=COURT_INK,P=COURT_PAPER,G=COURT_GOLD;
+ const shapes={
+ flour:'<path d="M-13 -10L-9 -24H9L13 -10Q24 11 12 24H-12Q-24 11 -13 -10Z" fill="'+P+'"/><path d="M-10 -9H10M-4 5L4 16M-5 16L4 5" fill="none"/>',
+ ledger:'<rect x="-16" y="-22" width="32" height="43" rx="2" fill="'+G+'"/><path d="M-10 -19V18M-4 -10H11M-4 -3H11M-4 4H7" fill="none"/>',
+ wheat:'<path d="M-9 24L6 -32M2 24L14 -24M-17 24L-13 -28" fill="none" stroke-width="3"/><path d="M6 -32Q-5 -25 1 -17Q13 -20 6 -32M14 -24Q25 -17 11 -10Q3 -16 14 -24M-13 -28Q-23 -18 -13 -11Q-3 -20 -13 -28" fill="'+G+'"/>',
+ medicine:'<path d="M-7 -22H7V-13L14 -5V17Q0 25 -14 17V-5L-7 -13Z" fill="'+P+'"/><path d="M0 -3V13M-8 5H8" stroke="'+G+'" stroke-width="4"/>',
+ trowel:'<path d="M-3 -21H3V0H-3Z" fill="'+G+'"/><path d="M-13 1H13L0 28Z" fill="'+P+'"/>',
+ shield:'<path d="M-23 -27H23V3Q20 24 0 35Q-20 24 -23 3Z" fill="'+G+'"/><path d="M0 -20V26M-16 -1H16" fill="none"/>',
+ purse:'<path d="M-13 -17L13 -17L8 -6Q25 8 14 22Q0 30 -14 22Q-25 8 -8 -6Z" fill="'+G+'"/><path d="M-10 -6H10M-5 11H5" fill="none"/>',
+ pot:'<path d="M-23 -4H23L16 23H-16Z" fill="'+I+'"/><path d="M-23 -4Q-18 -30 0 -23Q18 -30 23 -4" fill="none"/><path d="M-25 -5H25" stroke="'+G+'" stroke-width="4"/>',
+ slate:'<rect x="-17" y="-23" width="34" height="46" rx="2" fill="'+I+'"/><path d="M-10 8L-3 -10L4 8M-7 1H1M7 -10H11V8" stroke="'+P+'" fill="none"/>',
+ hammer:'<path d="M-4 -11H4V28H-4Z" fill="'+G+'"/><path d="M-17 -27H17V-10H-17Z" fill="'+I+'"/>',
+ fish:'<path d="M-23 0Q-8 -20 11 -7L24 -17V17L11 7Q-8 20 -23 0Z" fill="'+P+'"/><circle cx="-13" cy="-2" r="2" fill="'+I+'"/>',
+ saw:'<path d="M-8 -26H16L3 21L-5 15L-7 20L-11 12L-15 16L-18 7L-22 10Z" fill="'+P+'"/><path d="M-8 -26V-37H16V-26" fill="'+G+'"/>',
+ bread:'<path d="M-24 12Q-30 -9 -8 -19Q15 -28 25 -6Q33 14 10 20Q-7 23 -24 12Z" fill="'+G+'"/><path d="M-13 -12L-7 0M-1 -17L5 -4M11 -14L17 -1" fill="none"/>',
+ crook:'<path d="M0 70V-38Q0 -59 15 -59Q31 -59 30 -42Q29 -33 20 -36" stroke-width="5" fill="none"/>',
+ books:'<rect x="-20" y="2" width="40" height="14" rx="2" fill="'+G+'"/><rect x="-17" y="-12" width="34" height="14" rx="2" fill="'+P+'"/><rect x="-22" y="-25" width="44" height="13" rx="2" fill="'+I+'"/>',
+ pick:'<path d="M-3 -18H3V34H-3Z" fill="'+G+'"/><path d="M-26 -15Q0 -41 27 -15L0 -22Z" fill="'+I+'"/>',
+ plant:'<path d="M-15 0H15L10 24H-10Z" fill="'+G+'"/><path d="M0 0V-30M0 -10Q-22 -10 -19 -27Q-5 -27 0 -10M0 -18Q21 -15 20 -35Q7 -35 0 -18" fill="'+P+'"/>',
+ scroll:'<path d="M-17 -20Q-25 -20 -25 -11Q-25 -3 -17 -3H15V21H-17Z" fill="'+P+'"/><path d="M15 -20Q25 -20 25 -11V21Q20 28 12 21M-9 -7H9M-9 2H9M-9 11H4" fill="none"/>',
+ lantern:'<path d="M-15 -13L-20 -24H20L15 -13M-12 -25Q-12 -38 0 -38Q12 -38 12 -25" fill="none"/><rect x="-15" y="-13" width="30" height="33" fill="'+G+'"/><path d="M-17 20H17M0 -13V20" fill="none"/>',
+ yarn:'<circle r="19" fill="'+G+'"/><path d="M-14 -12L10 17M-19 -3L5 18M-8 -17L17 8M-3 -8L11 -33M5 -8L24 -28" fill="none"/>',
+ mug:'<path d="M-14 -16H14V20H-14Z" fill="'+G+'"/><path d="M14 -10Q32 -13 30 2Q28 13 14 13" fill="none"/>',
+ letter:'<rect x="-23" y="-15" width="46" height="30" rx="2" fill="'+P+'"/><path d="M-23 -15L0 3L23 -15M-23 15L-6 1M23 15L6 1" fill="none"/><circle cy="3" r="4" fill="'+G+'"/>',
+ honey:'<path d="M-15 -13H15L20 9Q20 24 0 24Q-20 24 -20 9Z" fill="'+G+'"/><rect x="-16" y="-20" width="32" height="8" fill="'+P+'"/><path d="M-8 2H8V13H-8Z" fill="'+P+'"/>',
+ horseshoe:'<path d="M-21 -20V4Q-21 27 0 27Q21 27 21 4V-20H11V4Q11 16 0 16Q-11 16 -11 4V-20Z" fill="'+G+'"/>',
+ ruler:'<path d="M-7 -35H7V35H-7Z" fill="'+G+'"/><path d="M0 -26H7M3 -16H7M0 -6H7M3 4H7M0 14H7M3 24H7" fill="none"/>',
+ keys:'<circle cy="-15" r="10" fill="none"/><path d="M-6 -6L-15 20L-7 23L-4 16L1 18M6 -6L18 18L11 22L7 15L2 18" fill="'+G+'"/>',
+ oar:'<path d="M-3 -52H3V38L11 48V72H-11V48L-3 38Z" fill="'+G+'"/>',
+ shears:'<path d="M-5 -7L17 -34L7 1L-17 34L-7 -1Z" fill="'+P+'"/><circle cx="-12" cy="12" r="8" fill="none"/><circle cx="12" cy="12" r="8" fill="none"/>',
+ flag:'<path d="M0 -49V44" stroke-width="4" fill="none"/><path d="M0 -48H36L26 -31L36 -15H0Z" fill="'+G+'"/>',
+ barrel:'<path d="M-20 -21Q-29 0 -20 21Q0 30 20 21Q29 0 20 -21Q0 -30 -20 -21Z" fill="'+G+'"/><path d="M-23 -11H23M-23 11H23M-7 -24V24M7 -24V24" fill="none"/>',
+ map:'<path d="M-25 -19L-8 -12L8 -19L25 -12V20L8 13L-8 20L-25 13Z" fill="'+P+'"/><path d="M-8 -12V20M8 -19V13M-20 6L-12 -2L2 7L18 -8" fill="none"/>',
+ vase:'<path d="M-12 -26H12V-18Q0 -12 12 -4Q30 10 15 27H-15Q-30 10 -12 -4Q0 -12 -12 -18Z" fill="'+G+'"/><path d="M-19 8H19M-17 17H17" fill="none"/>'
+ };
+ return '<g class="held-prop" transform="translate('+x+' '+y+') rotate(-9)">'+(shapes[kind]||shapes.purse)+'</g>';
+}
+function character(v,x,feet,scale,front=false){
+ const p=characterProfile(v),I=COURT_INK,P=COURT_PAPER,G=COURT_GOLD,C=p.coat,T=C===I?G:I,S=p.skin;
+ const w=[23,28,32,36,39][p.body],head=[24,28,30,26][p.face],h=p.height;
+ const hands=[{l:[-w-16,169],r:[w+16,166]},{l:[-w-7,141],r:[w+18,163]},{l:[-13,152],r:[15,152]},{l:[-w-20,128],r:[w+12,163]},{l:[-w-10,173],r:[w+13,117]}][p.pose];
+ const skirt=p.outfit==="dress"||p.outfit==="robe",hem=skirt?229:188;
+ const legSpread=p.pose===1?18:p.pose===3?24:12;
+ const hair={
+ braid:'<path d="M-'+(head+6)+' 34Q-'+(head+10)+' 6 0 7Q'+(head+10)+' 6 '+(head+6)+' 34L'+(head+5)+' 61L'+(head-2)+' 50Q7 23 -9 29Q-15 41 -'+head+' 45Z" fill="'+I+'"/><path d="M-'+head+' 47Q-'+(head+15)+' 85 -'+head+' 120" stroke="'+I+'" stroke-width="10" fill="none"/>',
+ bob:'<path d="M-'+(head+7)+' 35Q-'+(head+8)+' 7 0 7Q'+(head+8)+' 7 '+(head+7)+' 35V82L'+(head-3)+' 77V43Q0 22 -'+(head-3)+' 45V77L-'+(head+7)+' 82Z" fill="'+I+'"/>',
+ bun:'<circle cx="0" cy="8" r="13" fill="'+I+'"/><path d="M-'+head+' 41Q-'+(head+5)+' 14 0 13Q'+(head+5)+' 14 '+head+' 41Q8 17 -'+head+' 41Z" fill="'+I+'"/>',
+ waves:'<path d="M-'+(head+3)+' 42Q-'+(head+13)+' 25 -'+(head-5)+' 15Q-9 -1 5 12Q23 1 '+(head+5)+' 21Q'+(head+11)+' 39 '+head+' 46L'+(head-8)+' 34Q6 42 -8 29L-'+(head-6)+' 42Z" fill="'+I+'"/>',
+ cropped:'<path d="M-'+head+' 38Q-'+(head+1)+' 14 0 11Q'+(head+1)+' 14 '+head+' 38L'+(head-8)+' 29L-'+(head-8)+' 30Z" fill="'+I+'"/>',
+ bald:'<path d="M-'+head+' 40L-'+(head-6)+' 58M'+head+' 40L'+(head-6)+' 58" stroke-width="5" fill="none"/>',
+ parted:'<path d="M-'+head+' 41Q-'+(head+3)+' 12 0 11Q'+(head+4)+' 9 '+head+' 40Q10 36 -2 22Q-12 35 -'+head+' 41Z" fill="'+I+'"/>',
+ beard:'<path d="M-'+head+' 40Q-'+head+' 12 0 11Q'+head+' 12 '+head+' 40L'+(head-8)+' 29H-'+(head-8)+'Z" fill="'+I+'"/><path d="M-'+(head-3)+' 65Q-9 78 0 71Q9 78 '+(head-3)+' 65L'+(head-8)+' 91L0 108L-'+(head-8)+' 91Z" fill="'+I+'"/>',
+ wrap:'<path d="M-'+(head+6)+' 41Q-'+(head+10)+' 6 0 7Q'+(head+10)+' 6 '+(head+6)+' 41L'+head+' 74L'+(head-6)+' 40Q0 30 -'+(head-6)+' 40L-'+head+' 74Z" fill="'+G+'"/><path d="M-'+(head+4)+' 28L'+(head+4)+' 20" fill="none"/>'
+ }[p.hair];
+ const garment=skirt?'<path d="M-'+w+' 103Q0 91 '+w+' 103L'+(w+17)+' '+hem+'Q0 '+(hem+8)+' -'+(w+17)+' '+hem+'Z" fill="'+C+'"/><path d="M-13 164L-20 '+(hem-5)+'M13 164L20 '+(hem-5)+'" stroke="'+T+'" opacity=".45" fill="none"/>':'<path d="M-'+w+' 103Q0 91 '+w+' 103L'+(w+3)+' '+hem+'Q0 '+(hem+9)+' -'+(w+3)+' '+hem+'Z" fill="'+C+'"/>';
+ const detail=p.outfit==="apron"?'<path d="M-15 109H15L24 191H-24Z" fill="'+P+'"/><path d="M-14 152H14V169H-14Z" fill="'+G+'"/>':p.outfit==="vest"?'<path d="M-20 105L0 131L20 105L26 180H-26Z" fill="'+G+'"/><path d="M0 130V180" fill="none"/>':p.outfit==="cloak"?'<path d="M-24 100L-'+(w+12)+' 120L-'+(w+10)+' 194L-6 180L0 110L8 180L'+(w+10)+' 194L'+(w+12)+' 120L24 100Z" fill="'+I+'"/><circle cy="112" r="5" fill="'+G+'"/>':p.outfit==="uniform"?'<path d="M-'+w+' 112H'+w+'M-20 123L20 150" stroke="'+G+'" stroke-width="7" fill="none"/>':'<path d="M-16 105L0 124L16 105M0 124V152" stroke="'+T+'" fill="none"/>';
+ const arm=(side,hand)=>{const [hx,hy]=hand,sx=side*w;return '<path d="M'+sx+' 112Q'+(sx+side*14)+' 117 '+(hx+side*4)+' '+(hy-9)+'L'+(hx-side*7)+' '+(hy-3)+'Q'+(sx+side*4)+' 142 '+(sx-side*9)+' 127Z" fill="'+C+'"/><ellipse cx="'+hx+'" cy="'+hy+'" rx="7" ry="9" fill="'+S+'"/>';};
+ const eyes=p.face===0?'<path d="M-18 49L-8 47M8 47L18 49" fill="none"/>':p.face===1?'<path d="M-19 48Q-13 45 -7 48M7 48Q13 45 19 48" fill="none"/>':p.face===2?'<circle cx="-12" cy="55" r="9" fill="none"/><circle cx="12" cy="55" r="9" fill="none"/><path d="M-3 55H3" fill="none"/>':'<path d="M-18 49H-7M7 49H18" stroke-width="3" fill="none"/>';
+ const mouth=p.pose===3?'M-8 76Q0 69 8 76Q0 83 -8 76Z':p.face===1?'M-8 76Q0 85 8 76':'M-7 77H7';
+ const hat=p.hat&&p.hair!=="wrap"?'<path d="M-'+(head+12)+' 31H'+(head+12)+'L'+(head+4)+' 24L'+(head-4)+' 8H-'+(head-4)+'L-'+(head+4)+' 24Z" fill="'+G+'"/>':'';
+ const shape='<ellipse cx="0" cy="257" rx="'+(w+11)+'" ry="7" fill="'+I+'" opacity=".13" stroke="none"/><path d="M-24 180L-'+(legSpread+8)+' 239L-'+(legSpread+14)+' 247Q-'+(legSpread+16)+' 254 -'+(legSpread+5)+' 254H-4L-1 184M24 180L'+(legSpread+8)+' 239L'+(legSpread+14)+' 247Q'+(legSpread+16)+' 254 '+(legSpread+5)+' 254H4L1 184" fill="'+I+'"/>'+arm(-1,hands.l)+garment+detail+'<path d="M-'+(w+1)+' 157H'+(w+1)+'" stroke="'+T+'" stroke-width="5"/><rect x="-5" y="153" width="10" height="8" fill="'+G+'"/>'+arm(1,hands.r)+'<path d="M-10 83V103Q0 110 10 103V83" fill="'+S+'"/><ellipse cx="-'+head+'" cy="57" rx="5" ry="8" fill="'+S+'"/><ellipse cx="'+head+'" cy="57" rx="5" ry="8" fill="'+S+'"/><path d="M-'+head+' 39Q-'+head+' 12 0 12Q'+head+' 12 '+head+' 39L'+(head-3)+' 72Q'+(head-8)+' 91 0 94Q-'+(head-8)+' 91 -'+(head-3)+' 72Z" fill="'+S+'"/>'+hair+hat+eyes+'<ellipse cx="-12" cy="56" rx="2.5" ry="3" fill="'+I+'" stroke="none"/><ellipse cx="12" cy="56" rx="2.5" ry="3" fill="'+I+'" stroke="none"/><path d="M0 58L-3 67H2" fill="none"/><path d="'+mouth+'" fill="none"/>'+heldProp(p.prop,hands.r[0]+7,hands.r[1]+8);
+ return '<g class="'+(front?'current-person':'waiting-person')+'" data-visitor="'+v.id+'" data-gender="'+p.gender+'" data-hair="'+p.hair+'" data-outfit="'+p.outfit+'" data-pose="'+p.pose+'" data-prop="'+p.prop+'" transform="translate('+x+' '+feet+') scale('+scale+')" stroke="'+I+'" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><g transform="scale('+(p.mirror?-1:1)+' '+h+') translate(0 -257)">'+shape+'</g></g>';
+}
+function queueLayout(count){
+ // One continuous perspective line: each person is further from the viewer,
+ // smaller, and partially occluded by the person immediately in front.
+ const lead={x:290,feet:322,scale:1.13};
+ const positions=Array.from({length:count},(_,i)=>{const t=i+1,depth=Math.pow(.79,t);return {x:290+137*(1-depth),feet:322-231*(1-depth),scale:1.13*depth};});
+ return {lead,positions};
+}
+function courtMarkup(deck,index){
+ const remaining=deck.slice(index+1,index+5),{lead,positions}=queueLayout(remaining.length);
+ const back=remaining.map((v,i)=>{const p=positions[i];return character(v,p.x,p.feet,p.scale);}).reverse().join("");
+ return '<svg viewBox="115 0 350 342" role="img" aria-label="One visitor at the front of a single-file queue of '+remaining.length+' waiting people"><path d="M181 342L358 82L395 82L414 342Z" fill="'+COURT_GOLD+'" opacity=".08"/><path d="M181 342L358 82M414 342L395 82M147 315H433M210 273H428M255 230H422M301 187H417" stroke="'+COURT_INK+'" stroke-width="1" opacity=".12" fill="none"/><path d="M324 132V57Q324 17 377 17Q430 17 430 57V132" stroke="'+COURT_INK+'" stroke-width="2" opacity=".13" fill="none"/>'+back+character(deck[index],lead.x,lead.feet,lead.scale,true)+'</svg>';
+}
+
 // UI BOOT
 (function boot(){
  const $=id=>document.getElementById(id),memory=new Map();let persistent=true;
@@ -113,29 +203,7 @@ function ending(values){
  function syncDay(){const next=utcDay();if(next===day)return false;clearTimer();day=next;game=load(day);showing=false;setDate();render();return true;}
  function syncSaved(){const saved=load(day);if(saved.version!==game.version||saved.history.join(",")!==game.history.join(",")){clearTimer();game=saved;showing=false;render();return true;}return false;}
  function formatChanges(delta){return delta.map((n,i)=>n?RESOURCES[i][0]+" "+signed(n):null).filter(Boolean).join(" · ")||"No net resource change";}
- // Flat, code-drawn full-body figures. Different garments, hairstyles, hats
- // and occupational props distinguish visitors; there are no external assets.
- function character(v,x,y,scale,front=false){
-  const ink="#24364b",paper="#f8f4e9",gold="#bd862b",id=v.id,role=v.role.toLowerCase();
-  const coat=id%3===0?gold:id%3===1?ink:paper,trim=coat===ink?gold:ink;
-  const apron=/miller|baker|cook|blacksmith|carpenter|potter|brewer|weaver|tailor/.test(role);
-  const hat=/farmer|gardener|shepherd|fisher|beekeeper|boatman/.test(role)?'<path d="M-48 57 Q-53 52 -48 47 L-29 40 Q-31 5 0 5 Q31 5 30 40 L48 47 Q53 52 48 57Z" fill="'+gold+'"/><path d="M-29 40H30" fill="none"/>':/guard|harbor|stable/.test(role)?'<path d="M-32 44 Q-35 9 0 6 Q35 9 32 44 L37 48 H-37Z" fill="'+ink+'"/><path d="M-28 40H28" stroke="'+gold+'"/>':/clerk|teacher|librarian|mapmaker|surveyor|messenger|healer/.test(role)?'<path d="M-31 42 L-27 16 Q0 2 27 16 L31 42Z" fill="'+gold+'"/><path d="M-36 43H36" fill="none"/>':id%2?'<path d="M-32 43 Q-37 8 0 9 Q37 10 32 43 Q13 22 -1 30 L-13 26Z" fill="'+ink+'"/>':'<path d="M-33 46 Q-39 12 0 8 Q39 12 33 46 L24 35 Q4 43 -10 29 L-26 37Z" fill="'+gold+'"/>';
-  const hair=id%4===0?'<path d="M-26 66 Q-21 99 0 103 Q21 99 26 66 Q15 84 0 82 Q-15 84 -26 66Z" fill="'+ink+'" stroke="none"/>':id%4===1?'<path d="M-28 44Q-40 80 -26 99L-19 79M28 44Q40 80 26 99L19 79" stroke="'+ink+'" stroke-width="7" fill="none"/>':'';
-  let prop="";
-  if(/clerk|teacher|librarian|mapmaker|surveyor|messenger|merchant/.test(role))prop='<g transform="translate(40 143) rotate(-12)"><rect x="-3" y="-17" width="30" height="42" rx="2" fill="'+paper+'"/><path d="M4 -8H20M4 0H20M4 8H15" stroke-width="2"/></g>';
-  else if(/farmer|gardener|shepherd|fisher|boatman/.test(role))prop='<g><path d="M61 100L61 243" stroke="'+ink+'" stroke-width="5"/><path d="M61 105Q80 96 76 83Q68 77 62 87" fill="none" stroke-width="4"/></g>';
-  else if(/guard/.test(role))prop='<path d="M50 126L78 126V160Q70 184 50 190Q30 184 22 160V126Z" fill="'+gold+'"/><path d="M50 134V178M31 151H69" fill="none"/>';
-  else if(apron)prop='<g transform="translate(46 153) rotate(12)"><path d="M-3 0H21L18 27H0Z" fill="'+gold+'"/><path d="M0 0Q9 -19 18 0" fill="none"/></g>';
-  return '<g class="'+(front?'current-person':'waiting-person')+'" transform="translate('+x+' '+y+') scale('+scale+')" stroke="'+ink+'" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"><ellipse cx="0" cy="257" rx="48" ry="8" fill="'+ink+'" opacity=".10" stroke="none"/><path d="M-31 184L-30 237L-37 247Q-39 254 -26 254H-8L-4 190M31 184L30 237L37 247Q39 254 26 254H8L4 190" fill="'+ink+'"/><path d="M-20 95L-39 103Q-51 111 -54 130L-59 165Q-60 175 -50 178Q-39 179 -38 166L-31 139M20 95L39 103Q51 111 54 130L59 165Q60 175 50 178Q39 179 38 166L31 139" fill="'+coat+'"/><path d="M-32 105Q0 92 32 105L35 186Q0 200 -35 186Z" fill="'+coat+'"/><path d="M-33 157H33" stroke="'+trim+'" stroke-width="7"/><rect x="-6" y="151" width="12" height="12" rx="1" fill="'+gold+'"/>'+(apron?'<path d="M-16 110H16L24 184Q0 192 -24 184Z" fill="'+paper+'"/><path d="M-22 155H22" fill="none"/>':'<path d="M-17 105L0 123L17 105M0 123V147" stroke="'+trim+'" fill="none"/>')+'<path d="M-12 83V102Q0 111 12 102V83" fill="'+paper+'"/><ellipse cx="-31" cy="58" rx="6" ry="9" fill="'+paper+'"/><ellipse cx="31" cy="58" rx="6" ry="9" fill="'+paper+'"/><path d="M-31 42Q-31 13 0 13Q31 13 31 42L29 72Q21 92 0 94Q-21 92 -29 72Z" fill="'+paper+'"/>'+hair+hat+'<path d="M-18 49L-9 48M9 48L18 49" stroke-width="2"/><ellipse cx="-13" cy="57" rx="2.8" ry="3.8" fill="'+ink+'" stroke="none"/><ellipse cx="13" cy="57" rx="2.8" ry="3.8" fill="'+ink+'" stroke="none"/><path d="M0 58L-3 68H2M-8 76Q0 80 8 76" stroke-width="2" fill="none"/><ellipse cx="-50" cy="171" rx="8" ry="11" fill="'+paper+'"/><ellipse cx="50" cy="171" rx="8" ry="11" fill="'+paper+'"/>'+prop+'</g>';
- }
- function court(deck,index){
-  const scene=make("div",null,"court-scene"),remaining=deck.slice(index+1,index+5);
-  const positions=[[402,59,.83],[183,58,.83],[476,36,.72],[109,36,.72]];
-  const background=remaining.map((v,i)=>character(v,...positions[i])).reverse().join("");
-  const mobile=matchMedia("(max-width:760px)").matches;
-  scene.innerHTML='<svg viewBox="'+(mobile?'104 0 376 330':'0 0 580 330')+'" role="img" aria-label="Standing visitor with '+remaining.length+' waiting people"><path d="M40 282H540M18 308H562M154 282L95 330M426 282L485 330" stroke="#24364b" stroke-width="1.3" opacity=".16" fill="none"/><path d="M195 282V116Q195 31 290 31Q385 31 385 116V282M55 282V104Q55 45 112 45Q169 45 169 104V282M411 282V104Q411 45 468 45Q525 45 525 104V282" stroke="#24364b" stroke-width="2" opacity=".09" fill="none"/>'+background+character(deck[index],290,13,1.18,true)+'</svg>';
-  return scene;
- }
+ function court(deck,index){const scene=make("div",null,"court-scene");scene.innerHTML=courtMarkup(deck,index);return scene;}
  function render(focus=false){
   const panel=$("chamber");panel.replaceChildren();updateBars(game.last?.changes);
   if(game.finished){
@@ -178,6 +246,6 @@ function ending(values){
  window.addEventListener("focus",()=>{if(!syncDay())syncSaved();});
  document.addEventListener("visibilitychange",()=>{if(!document.hidden){if(!syncDay())syncSaved();}});
  document.addEventListener("keydown",event=>{if(event.altKey||event.ctrlKey||event.metaKey||event.repeat)return;if(["1","2","3"].includes(event.key)){event.preventDefault();choose(Number(event.key)-1);}});
- matchMedia("(max-width:760px)").addEventListener("change",()=>render());setInterval(syncDay,15000);setDate();note();render();
+ setInterval(syncDay,15000);setDate();note();render();
 })();
 </script></body></html>
