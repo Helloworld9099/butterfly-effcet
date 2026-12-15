@@ -30,3 +30,6 @@ Removed requested instructional/footer copy from historical daily UI. Multi-day 
 
 ## Judge link availability and browser selector repair
 After the daily calendar expires, GET /api/daily serves a labeled, full ten-task Ember Island demo; demo plans are stateless and replayable, with an optimal result available after submission. Scheduled editions and their immutable storage are unchanged. Fixed Playwright's ambiguous dropdown selector by targeting the start-day accessible name in the task card. Added full post-calendar browser checks, including two submissions and reload; results pending.
+
+## Short daily loop
+Simplified choice screen and automatic site dispatch, delayed server-side reveal, replayable immediate demo/practice, anonymous storage, result acknowledgement, and no daily solution before rollover. Existing manual plans retain original scoring. New daily design intentionally removes manual scheduling and the two-crew constraint in favor of local teams. The prior browser run had passed the demo checks but failed a heading assertion (`14-day` versus `/days/`); replace that suite with lifecycle checks for the new mode.

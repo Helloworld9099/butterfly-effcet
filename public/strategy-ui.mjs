@@ -127,3 +127,37 @@ export function mountReplay(panel,state,hooks){
  const active=el('p','', 'strategyActive'),log=el('div',undefined,'strategyLog replayLog'),controls=el('div',undefined,'strategyActions'),pause=button('Pause',()=>{const p=hooks.pause();pause.textContent=p?'Resume':'Pause';});controls.append(pause,button('Skip to result',hooks.skip));panel.append(time,bar,active,controls,log);
  return frame=>{time.textContent=dayLabel(frame.strategyTime)+' / '+state.strategy.days;bar.value=frame.strategyTime;active.textContent=frame.active.length?'Working: '+frame.active.map(a=>a.title+' (until '+dayLabel(a.end)+')').join(' · '):'No crews working';for(const e of frame.events)log.prepend(eventCard(e));};
 }
+
+export function mountQuick(panel,state,choices,index,hooks){
+ panel.replaceChildren();
+ const replayable=state.mode==='demo'||state.day==='Practice';
+ if(state.locked){
+  panel.append(el('p','CHOICES SEALED','kicker'),el('h2','Your world is in motion.'),el('p','Return tomorrow to see what your decisions changed.','quickDescription'));
+  const date=new Date(state.revealAt);panel.append(el('p','Results unlock '+new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(date)+'.','quickSubtle'));return;
+ }
+ if(state.complete){
+  panel.append(el('p',state.mode==='reveal'?'YOUR LAST WORLD':'CRISIS RESOLVED','kicker'),el('h2',count(state.population.alive)+' survived'),el('p',count(state.population.lost)+' lives lost · '+state.strategy.days+' simulated days','quickDescription'));
+  const worst=state.events.filter(e=>e.type==='hazard').sort((a,b)=>b.lost-a.lost)[0];
+  if(worst?.lost)panel.append(el('p',worst.choice+': '+worst.effect,'quickLesson'));
+  const details=el('details',undefined,'quickDetails');details.append(el('summary','View optimal choices & consequences'));
+  const opt=state.solution;if(opt){details.append(el('p',count(opt.population.alive)+' was the best achievable population. '+count(Math.max(0,opt.population.alive-state.population.alive))+' more could have survived.'));const list=el('ol');for(const step of opt.steps)list.append(el('li',step.location+' — '+step.choice));details.append(list);}
+  const timeline=el('details',undefined,'quickDetails');timeline.append(el('summary','Consequence timeline'));for(const e of state.events.filter(e=>e.type!=='start'))timeline.append(eventCard(e));
+  panel.append(details,timeline);
+  if(state.mode==='reveal')panel.append(button('Enter today’s world →',hooks.continue,'quickPrimary'));
+  else if(replayable)panel.append(button('Play again',hooks.retry,'quickPrimary'));
+  return;
+ }
+ const total=state.strategy.tasks.length,selected=choices.filter(c=>c!==null).length;
+ if(index===total){
+  panel.append(el('p',selected+' / '+total+' DECISIONS','kicker'),el('h2','Ready to send your orders?'),el('p',replayable?'Watch the consequences immediately.':'Your results unlock with tomorrow’s world.','quickDescription'));
+  panel.append(button(replayable?'Watch the result →':'Submit today’s choices →',hooks.submit,'quickPrimary'),button('← Edit last choice',()=>hooks.go(total-1),'quickBack'));return;
+ }
+ const task=state.strategy.tasks[index];
+ panel.append(el('p',(index+1)+' / '+total+' · '+task.location,'kicker'),el('h2',task.question));
+ const row=el('div',undefined,'quickChoices');
+ task.options.forEach((o,c)=>{const b=button('',()=>hooks.choose(c),'quickChoice');b.append(el('span',o.title),el('small',dayDuration(o.duration)));b.setAttribute('aria-pressed',String(choices[index]===c));row.append(b);});
+ panel.append(row);
+ const nav=el('div',undefined,'quickNav');if(index>0)nav.append(button('← Previous',()=>hooks.go(index-1),'quickBack'));
+ const inspect=button('Inspect this location ↗',()=>hooks.inspect('report-'+index),'quickBack');nav.append(inspect);
+ if(choices[index]!==null)nav.append(button('Next →',()=>hooks.go(index+1),'quickBack'));panel.append(nav);
+}

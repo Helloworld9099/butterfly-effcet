@@ -1,7 +1,7 @@
 // The fixed impacts give a rigorous upper bound on survivors. These
 // server-side schedules reach that bound; no exhaustive search is claimed.
 import {solutionFor} from './public/strategy-engine.mjs';
-const WITNESSES={
+export const WITNESSES={
   "ember": [
     [
       2,

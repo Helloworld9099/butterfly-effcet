@@ -3,9 +3,9 @@ import {readFile} from 'node:fs/promises';
 import {randomBytes} from 'node:crypto';
 import {dayKey,play} from './public/engine.mjs';
 import {dailyWorld,DEMO_WORLD} from './daily.mjs';
+import {DAILY_CATALOG} from './daily-catalog.mjs';
+import {quickView,quickPlan,quickOptimal,savedResult,sealedView} from './quick-daily.mjs';
 import {learningFor,optimalRoute} from './public/learning.mjs';
-import {strategyView,strategySpec,planCheck} from './public/strategy-engine.mjs';
-import {optimalStrategy} from './strategy-solutions.mjs';
 import {blobStore,sqliteStore} from './storage.mjs';
 let storage;
 function store(){
@@ -30,8 +30,9 @@ const files={
  '/world.bundle.js':[new URL('./public/world.bundle.js',import.meta.url),'text/javascript']
 };
 function json(res,status,data){res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'private, no-store'});res.end(JSON.stringify(data));}
+function playerId(req){return req.headers.cookie?.match(/(?:^|;\s*)be_player=([a-f0-9]{64})(?:;|$)/)?.[1];}
 function identify(req,res){
- let id=req.headers.cookie?.match(/(?:^|;\s*)be_player=([a-f0-9]{64})(?:;|$)/)?.[1];
+ let id=playerId(req);
  if(!id){
   id=randomBytes(32).toString('hex');
   res.setHeader('Set-Cookie','be_player='+id+'; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000'+(process.env.VERCEL||process.env.NODE_ENV==='production'?'; Secure':''));
@@ -51,14 +52,14 @@ function view(day,history){
  const run=play(w,history);
  return {day,title:w.title,theme:w.theme,intro:w.intro,labels:w.stats,total:w.steps.length,history,...run,next:run.next?[run.next[0],null,run.next[2].map(o=>[o[0]])]:null,learning:learningFor(w,history,run)};
 }
-function demoView(plan=null){
- const result={...strategyView(DEMO_WORLD,'Demo',plan),mode:'demo'};
- if(plan)result.demoSolution=optimalStrategy(DEMO_WORLD);
+function demoView(choices=null){
+ const result={...quickView(DEMO_WORLD,'Demo',choices),mode:'demo'};
+ if(choices)result.solution=quickOptimal(DEMO_WORLD);
  return result;
 }
 export default async function handler(req,res){
  try{
-  const path=new URL(req.url,'http://localhost').pathname;
+  const url=new URL(req.url,'http://localhost'),path=url.pathname;
   res.setHeader('X-Content-Type-Options','nosniff');
   if(path==='/api/daily'&&req.method==='GET'){
    const day=currentDay();
@@ -66,12 +67,22 @@ export default async function handler(req,res){
    // The fallback requires neither a player cookie nor a progress store.
    if(!w)return json(res,200,demoView());
    const id=identify(req,res),db=await store();
-   return json(res,200,w.rulesVersion===3?strategyView(w,day,await db.loadPlan(id,day)):view(day,await db.load(id,day)));
+   if(w.rulesVersion===3){const saved=await db.loadPlan(id,day);return json(res,200,saved?sealedView(w,day):quickView(w,day));}
+   return json(res,200,view(day,await db.load(id,day)));
+  }
+  if(path==='/api/reveal'&&req.method==='GET'){
+   const today=currentDay(),id=playerId(req),after=url.searchParams.get('after')||'';
+   if(!id)return json(res,200,{result:null});
+   // Only completed past editions are eligible, even if the client asks for today.
+   const eligible=DAILY_CATALOG.filter(w=>w.day<today&&w.day>after).reverse();
+   if(!eligible.length)return json(res,200,{result:null});
+   const db=await store();for(const w of eligible){const saved=await db.loadPlan(id,w.day);if(saved)return json(res,200,{result:{...savedResult(w,w.day,saved),mode:'reveal'}});}
+   return json(res,200,{result:null});
   }
   if(path==='/api/optimal'&&req.method==='GET'){
    const day=currentDay(),w=dailyWorld(day);if(!w)return json(res,404,{error:'No daily edition.'});
    const id=identify(req,res),db=await store();
-   if(w.rulesVersion===3){if(!await db.loadPlan(id,day))return json(res,403,{error:'Finish your daily plan before viewing a solution.'});return json(res,200,{day,...optimalStrategy(w)});}
+   if(w.rulesVersion===3)return json(res,403,{error:'Today’s results and optimal choices unlock with the next daily edition.'});
    const history=await db.load(id,day);
    if(history.length!==w.steps.length)return json(res,403,{error:'Finish your daily attempt to reveal an optimal route.'});
    const solution=optimalRoute(w);
@@ -82,17 +93,13 @@ export default async function handler(req,res){
    let input;try{input=await body(req);}catch{return json(res,400,{error:'Invalid request'});}
    const day=currentDay(),w=dailyWorld(day);
    if(!w&&input?.day==='Demo'){
-    const check=planCheck(strategySpec(DEMO_WORLD),input.plan);if(!check.ok)return json(res,400,{error:check.error});
-    const plan=input.plan.map(a=>({choice:a.choice,start:a.start}));
-    return json(res,200,demoView(plan));
+    try{quickPlan(DEMO_WORLD,input.choices);return json(res,200,demoView(input.choices));}catch{return json(res,400,{error:'Choose one action at every location.'});}
    }
-   if(input?.day!==day||w?.rulesVersion!==3)return json(res,409,{error:'This edition is not accepting plans.'});
-   const check=planCheck(strategySpec(w),input.plan);if(!check.ok)return json(res,400,{error:check.error});
-   const plan=input.plan.map(a=>({choice:a.choice,start:a.start})),id=identify(req,res),db=await store();
-   // Compute the complete deterministic result before the immutable write.
-   const result=strategyView(w,day,plan);
-   if(!await db.commitPlan(id,day,plan))return json(res,409,{error:'Your daily plan has already been submitted.'});
-   return json(res,200,result);
+   if(input?.day!==day||w?.rulesVersion!==3)return json(res,409,{error:'This edition is not accepting choices.'});
+   try{quickPlan(w,input.choices);}catch{return json(res,400,{error:'Choose one action at every location.'});}
+   const id=identify(req,res),db=await store(),saved={version:3,choices:[...input.choices]};
+   if(!await db.commitPlan(id,day,saved))return json(res,409,{error:'Your daily choices are already sealed.'});
+   return json(res,200,sealedView(w,day));
   }
   if(path==='/api/choice'&&req.method==='POST'){
    if(!req.headers['content-type']?.startsWith('application/json'))return json(res,415,{error:'JSON required'});

@@ -614,7 +614,7 @@ export function strategyRules(w){
 export function minimumLoss(w){return strategyRules(w).hazards.reduce((n,h)=>n+h.impact[0],0);}
 export function strategySpec(w){
  const r=strategyRules(w);
- return {version:2,days:r.days,timeUnit:'half-day',horizon:r.horizon,crews:CREWS,tasks:w.steps.map(([question,,options],i)=>({id:i,site:decisionLocation(w.theme,i).id,location:decisionLocation(w.theme,i).name,question,deadline:r.deadlines[i],options:options.map((o,c)=>({title:o[0],duration:r.durations[i][c]}))}))};
+ return {version:2,days:r.days,timeUnit:'half-day',horizon:r.horizon,crews:w.dispatch?w.steps.length:CREWS,tasks:w.steps.map(([question,,options],i)=>({id:i,site:decisionLocation(w.theme,i).id,location:decisionLocation(w.theme,i).name,question,deadline:r.deadlines[i],options:options.map((o,c)=>({title:o[0],duration:r.durations[i][c]}))}))};
 }
 export function planCheck(spec,plan,partial=false){
  const occupancy=Array(spec.horizon).fill(0);

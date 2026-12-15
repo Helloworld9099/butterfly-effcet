@@ -1,14 +1,14 @@
 import {worlds,play} from './engine.mjs';
 import {learningFor,optimalRoute} from './learning.mjs';
 import {strategyView,solutionFor,PRACTICE_SOLUTION} from './strategy-engine.mjs';
-import {mountStrategy,mountReplay} from './strategy-ui.mjs';
+import {mountStrategy,mountReplay,mountQuick} from './strategy-ui.mjs';
 import {PLACES,inspection,decisionLocation} from './world-state.mjs';
 const $=id=>document.getElementById(id);
 let state=null,selected=null,tutorial=false,busy=false,world=null;
 const tutorialWorld=worlds[0],reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function legacyPractice(h=[]){const run=play(tutorialWorld,h);return {day:'Practice',title:tutorialWorld.title,theme:tutorialWorld.theme,intro:tutorialWorld.intro,labels:tutorialWorld.stats,total:tutorialWorld.steps.length,history:h,...run,learning:learningFor(tutorialWorld,h,run)};}
-function practice(){return strategyView(tutorialWorld,'Practice');}
-let draftPlan=null,draftKey=null,replayControl=null,demoAvailable=false;
+function practice(){return {...strategyView(tutorialWorld,'Practice'),quick:true};}
+let draftPlan=null,draftKey=null,replayControl=null,demoAvailable=false,quickChoices=null,quickIndex=0,quickKey=null,todayState=null;
 function message(s){$('message').textContent=s;}
 function showInspection(p,text){for(const b of $('places').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.site===p.id));$('inspectTitle').textContent=p.name;$('inspectText').textContent=text;$('inspectCard').hidden=false;}
 function graphicsFallback(e){try{world?.destroy();}catch{}world=null;$('scene').replaceChildren();const fallback=document.createElement('div');fallback.className='sceneLoading';fallback.textContent='3D unavailable on this device. Explore field notes and make decisions in the sidebar.';$('scene').append(fallback);console.warn('3D renderer unavailable',e);}
@@ -44,7 +44,7 @@ function resetSolution(){
  $('solutionSection').hidden=!state.complete;$('optimalContent').hidden=true;$('revealOptimal').setAttribute('aria-expanded','false');$('revealOptimal').lastElementChild.textContent='+';$('revealOptimal').disabled=false;$('optimalStatus').textContent='';$('optimalNote').textContent='';$('optimalSteps').replaceChildren();
 }
 function render(animate=false){
- if(!state)return;if(state.strategy){renderStrategy();return;}document.body.classList.remove('strategyMode');$('strategyPanel').hidden=true;$('commit').textContent='Confirm decision →';selected=null;$('fieldnotes').open=false;$('history').open=state.complete;$('decisionScroll').scrollTop=0;setSettings(false);$('mode').textContent=tutorial?'Daily world':'Tutorial';$('title').textContent=state.title;
+ $('mode').hidden=false;if(!state)return;if(state.quick){renderQuick();return;}document.body.classList.remove('quickMode');if(state.strategy){renderStrategy();return;}document.body.classList.remove('strategyMode');$('strategyPanel').hidden=true;$('commit').textContent='Confirm decision →';selected=null;$('fieldnotes').open=false;$('history').open=state.complete;$('decisionScroll').scrollTop=0;setSettings(false);$('mode').textContent=tutorial?'Daily world':'Tutorial';$('title').textContent=state.title;
 
  fillPopulation();$('progress').textContent=state.complete?'WORLD RESOLVED':'DECISION '+(state.history.length+1)+' / '+state.total;
  const point=decisionLocation(state.theme,state.history.length);$('location').textContent=state.complete?'Overview':point?.name||'';
@@ -63,7 +63,11 @@ function render(animate=false){
  $('inspectCard').hidden=true;world?.clearInspection();applyWorld(state,animate);$('decisionScroll').scrollTop=0;
 }
 async function load(){
- busy=true;$('mode').disabled=true;try{const r=await fetch('/api/daily',{cache:'no-store'});const data=await r.json();if(!r.ok)throw Error(data.error||'Unable to load today’s world.');tutorial=false;demoAvailable=data.mode==='demo';state=data;render();}
+ busy=true;$('mode').disabled=true;try{const r=await fetch('/api/daily',{cache:'no-store'});const data=await r.json();if(!r.ok)throw Error(data.error||'Unable to load today’s world.');tutorial=false;demoAvailable=data.mode==='demo';todayState=data;state=data;
+  // A previous result is optional; never block today's game or the judge demo if unavailable.
+  let seen='';try{seen=localStorage.getItem('be-last-reveal')||'';}catch{}
+  let previous=null;try{const rr=await fetch('/api/reveal?after='+encodeURIComponent(seen),{cache:'no-store'});if(rr.ok)previous=(await rr.json()).result;}catch{}
+  if(previous){state=previous;await applyWorld({...previous,complete:false,simulating:true,history:[],completedActions:[],stats:previous.replay[0].stats,population:previous.replay[0].population,observations:[]},false);await replayStrategy(previous,true);}else render();}
  catch(e){if(state?.day==='Practice'){tutorial=true;render();}else if(!state){$('title').textContent='Butterfly Effect';$('question').textContent='Awaiting a new world';$('brief').textContent='A fresh edition will appear when published.';}message(e.message+' You can still play the tutorial.');}
  finally{busy=false;$('mode').disabled=false;}
 }
@@ -92,7 +96,7 @@ async function showSequence(next){
  }finally{fillPopulation();setJourneyUI(false);$('choices').hidden=false;}
 }
 function resetPanelFocus(){ $('decisionScroll').scrollTop=0;if(matchMedia('(max-width: 760px)').matches&&!document.fullscreenElement)$('question').scrollIntoView({block:'start',behavior:'instant'});$('question').focus({preventScroll:true});}
-$('mode').onclick=async()=>{if(busy)return;tutorial=!tutorial;draftPlan=null;draftKey=null;if(tutorial){state=practice();render();}else await load();if(!state?.strategy)resetPanelFocus();};
+$('mode').onclick=async()=>{if(busy)return;tutorial=!tutorial;draftPlan=null;draftKey=null;quickKey=null;if(tutorial){state=practice();render();}else await load();if(!state?.strategy)resetPanelFocus();};
 $('commit').onclick=async()=>{
  if(state?.strategy){await submitStrategy();return;}
  if(busy||selected===null||!state||state.complete)return;busy=true;$('commit').disabled=true;$('mode').disabled=true;const choice=selected;
@@ -140,9 +144,27 @@ function inspectObservation(id){
  const observations=state.observations||state.learning?.briefing?.observations||[],o=observations.find(x=>x.id===id);if(!o)return;
  if(world?.inspectObservation)world.inspectObservation(id,true);else showInspection({id:o.site,name:o.title},o.text);
 }
+function renderQuick(){
+ const key=state.day+':'+state.theme,first=key!==quickKey;
+ document.body.classList.add('strategyMode','quickMode');$('strategyPanel').hidden=false;$('title').textContent=state.title;$('mode').textContent=tutorial?(demoAvailable?'Demo world':'Daily world'):'Tutorial';$('mode').hidden=state.mode==='reveal';$('commit').hidden=true;$('share').hidden=true;fillPopulation();setSettings(false);
+ if(first||!quickChoices){quickKey=key;quickChoices=Array(state.total).fill(null);quickIndex=0;if(!state.complete&&!state.locked)try{const saved=JSON.parse(sessionStorage.getItem('be-quick:'+key)||'null');if(Array.isArray(saved)&&saved.length===state.total&&saved.every(x=>x===null||Number.isInteger(x)&&x>=0&&x<3)){quickChoices=saved;quickIndex=saved.findIndex(x=>x===null);if(quickIndex<0)quickIndex=state.total;}}catch{}}
+ function go(i){quickIndex=Math.max(0,Math.min(state.total,i));closeInspection();paint();if(quickIndex<state.total)world?.visit(state.strategy.tasks[quickIndex].site);}
+ function paint(){mountQuick($('strategyPanel'),state,quickChoices,quickIndex,{go,choose:c=>{quickChoices[quickIndex]=c;try{sessionStorage.setItem('be-quick:'+key,JSON.stringify(quickChoices));}catch{}go(quickIndex+1);},inspect:inspectObservation,submit:submitQuick,retry:()=>{quickChoices=null;quickKey=null;if(tutorial){state=practice();render();}else load();},continue:()=>{try{localStorage.setItem('be-last-reveal',state.day);}catch{}state=todayState;quickKey=null;quickChoices=null;render();}});$('decisionScroll').scrollTop=0;}
+ message('');paint();applyWorld(state,false).then(()=>{if(!state.complete&&!state.locked&&quickIndex<state.total)world?.visit(state.strategy.tasks[quickIndex].site);});
+}
+async function submitQuick(){
+ if(busy||!quickChoices?.every(c=>c!==null)||state.complete||state.locked)return;
+ busy=true;$('mode').disabled=true;const panel=$('strategyPanel');panel.querySelectorAll('button').forEach(b=>b.disabled=true);
+ try{
+  let next;if(tutorial){const spec=state.strategy,choices=quickChoices;const plan=choices.map((choice,i)=>({choice,start:Math.min(PRACTICE_SOLUTION[i].start,spec.horizon-spec.tasks[i].options[choice].duration)}));const w={...tutorialWorld,dispatch:true};next={...strategyView(w,'Practice',plan),quick:true,solution:solutionFor(w,PRACTICE_SOLUTION)};}
+  else{const r=await fetch('/api/plan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({day:state.day,choices:quickChoices})});next=await r.json();if(!r.ok)throw Error(next.error||'Unable to save choices.');}
+  try{sessionStorage.removeItem('be-quick:'+quickKey);}catch{}state=next;quickChoices=null;if(next.locked){todayState=next;render();}else await replayStrategy(next,true);
+ }catch(e){message(e.message);panel.querySelectorAll('button').forEach(b=>b.disabled=false);}
+ finally{busy=false;$('mode').disabled=false;}
+}
 function renderStrategy(){
  const demo=state.mode==='demo',replayable=tutorial||demo;
- document.body.classList.add('strategyMode');$('strategyPanel').hidden=false;$('mode').textContent=tutorial?(demoAvailable?'Demo world':'Daily world'):'Tutorial';$('title').textContent=state.title;fillPopulation();$('inspectCard').hidden=true;setSettings(false);
+ document.body.classList.remove('quickMode');$('mode').hidden=false;document.body.classList.add('strategyMode');$('strategyPanel').hidden=false;$('mode').textContent=tutorial?(demoAvailable?'Demo world':'Daily world'):'Tutorial';$('title').textContent=state.title;fillPopulation();$('inspectCard').hidden=true;setSettings(false);
  const key=state.day+':'+state.theme+':v'+state.strategy.version;if(!draftPlan||draftKey!==key){draftPlan=Array(state.total).fill(null);draftKey=key;if(!tutorial&&!state.complete)try{const saved=JSON.parse(sessionStorage.getItem('be-plan:'+key)||'null');if(Array.isArray(saved)&&saved.length===state.total)draftPlan=saved;}catch{}}
  $('commit').hidden=state.complete;$('commit').disabled=true;$('commit').textContent='Submit plan & start crisis';$('share').hidden=!state.complete||tutorial;
  mountStrategy($('strategyPanel'),state,draftPlan,{inspect:inspectObservation,visit:site=>{closeInspection();world?.visit(site);},changed:(ok,plan)=>{$('commit').disabled=!ok;if(!tutorial)try{sessionStorage.setItem('be-plan:'+key,JSON.stringify(plan));}catch{}},replay:()=>replayStrategy(state),retry:replayable?()=>{draftPlan=null;draftKey=null;if(tutorial){state=practice();render();}else load();}:null,optimal:async()=>{if(tutorial)return solutionFor(tutorialWorld,PRACTICE_SOLUTION);if(demo)return state.demoSolution;const r=await fetch('/api/optimal',{cache:'no-store'}),s=await r.json();if(!r.ok)throw Error(s.error);return s;}});
@@ -161,7 +183,7 @@ async function submitStrategy(){
 async function replayStrategy(result,alreadyBusy=false){
  if(replayControl||(!alreadyBusy&&busy))return;busy=true;$('mode').disabled=true;$('commit').hidden=true;$('share').hidden=true;
  $('inspectCard').hidden=true;$('decisionScroll').scrollTop=0;const control={paused:false,skip:reduced||$('pause').checked};replayControl=control;
- const update=mountReplay($('strategyPanel'),result,{pause:()=>control.paused=!control.paused,skip:()=>{control.skip=true;control.paused=false;}});
+ document.body.classList.add('strategyMode');if(result.quick)document.body.classList.add('quickMode');$('strategyPanel').hidden=false;$('title').textContent=result.title;$('mode').hidden=result.mode==='reveal';const update=mountReplay($('strategyPanel'),result,{pause:()=>control.paused=!control.paused,skip:()=>{control.skip=true;control.paused=false;}});
  world?.home();message('Watching the submitted plan. No changes can be made.');
  try{
   for(const frame of result.replay){
@@ -169,7 +191,7 @@ async function replayStrategy(result,alreadyBusy=false){
    while(control.paused&&!control.skip)await new Promise(r=>setTimeout(r,100));if(control.skip)break;
    update(frame);fillPopulation(frame.population);
    if(world?.applyReplay)world.applyReplay({...result,...frame,complete:false,observations:[],simulating:true});
-   await new Promise(r=>setTimeout(r,frame.events.some(e=>e.type==='hazard')?1050:frame.events.length?650:Math.max(140,Math.min(400,8000/result.strategy.horizon))));
+   await new Promise(r=>setTimeout(r,result.quick?(frame.events.some(e=>e.type==='hazard')?550:frame.events.length?220:55):frame.events.some(e=>e.type==='hazard')?1050:frame.events.length?650:Math.max(140,Math.min(400,8000/result.strategy.horizon))));
   }
  }finally{replayControl=null;state=result;render();if(!alreadyBusy){busy=false;$('mode').disabled=false;}}
 }
