@@ -7,7 +7,7 @@ export function mountStrategy(panel,state,plan,hooks){
  panel.replaceChildren();
  const spec=state.strategy;
  if(state.complete){
-  panel.append(el('p','CRISIS RESOLVED','kicker'),el('h2',state.ending),el('p',count(state.population.alive)+' of '+count(state.population.initial)+' survived over '+spec.days+' days.','strategyIntro'));
+  panel.append(el('p','CRISIS RESOLVED'+(state.mode==='demo'?' · DEMO':''),'kicker'),el('h2',state.ending),el('p',count(state.population.alive)+' of '+count(state.population.initial)+' survived over '+spec.days+' days.','strategyIntro'));
   const hazards=state.events.filter(e=>e.type==='hazard'),worst=[...hazards].sort((a,b)=>b.lost-a.lost)[0];
   const summary=el('section',undefined,'strategySummary');summary.append(el('h3','Largest population loss'),el('p',worst?.lost?dayLabel(worst.time)+' · '+worst.choice+' · '+count(worst.lost)+' lost':'Every life was preserved.'));
   if(worst?.lost)summary.append(el('p',worst.effect),...(worst.unfinished?[el('p',worst.unfinished.title+' was not finished until '+dayLabel(worst.unfinished.end)+'.')]:[]));
@@ -28,7 +28,7 @@ export function mountStrategy(panel,state,plan,hooks){
   for(const event of state.events)log.append(eventCard(event));
   const history=el('details',undefined,'forecast strategyHistory');history.open=true;history.append(el('summary','Consequence timeline'),log);const bottom=el('div',undefined,'bottomDetails');bottom.append(history);panel.append(bottom);return;
  }
- panel.append(el('p','CITY MANAGEMENT','kicker'),el('h2',spec.days+'-day response plan'));
+ panel.append(el('p',state.mode==='demo'?'DEMO · REPLAY ANYTIME':'CITY MANAGEMENT','kicker'),el('h2',spec.days+'-day response plan'));
  const timeline=el('section',undefined,'planningTimeline');timeline.append(el('h3','Crew schedule · 2 available'));const chart=el('div');timeline.append(chart);
  const status=el('p',undefined,'scheduleStatus');status.setAttribute('aria-live','polite');timeline.append(status);panel.append(timeline);
  const navigation=el('nav',undefined,'decisionNavigation');navigation.setAttribute('aria-label','Decision locations');

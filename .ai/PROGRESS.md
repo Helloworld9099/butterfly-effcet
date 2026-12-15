@@ -27,3 +27,6 @@ New unreleased daily editions now span 7–30 simulated days, with explicit half
 
 ## City management planner
 Removed requested instructional/footer copy from historical daily UI. Multi-day planner now shows one decision location at a time with wraparound previous/next, direct jump, visible three choices, half-day adjustment controls, clickable chronological schedule and map focus. Revisions update the same draft; no simulation or scoring change. Added browser assertions for navigation, editing, order selection, draft reload, and removed copy. Historical daily remains sequential to preserve attempts.
+
+## Judge link availability and browser selector repair
+After the daily calendar expires, GET /api/daily serves a labeled, full ten-task Ember Island demo; demo plans are stateless and replayable, with an optimal result available after submission. Scheduled editions and their immutable storage are unchanged. Fixed Playwright's ambiguous dropdown selector by targeting the start-day accessible name in the task card. Added full post-calendar browser checks, including two submissions and reload; results pending.

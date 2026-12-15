@@ -8,7 +8,7 @@ let state=null,selected=null,tutorial=false,busy=false,world=null;
 const tutorialWorld=worlds[0],reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function legacyPractice(h=[]){const run=play(tutorialWorld,h);return {day:'Practice',title:tutorialWorld.title,theme:tutorialWorld.theme,intro:tutorialWorld.intro,labels:tutorialWorld.stats,total:tutorialWorld.steps.length,history:h,...run,learning:learningFor(tutorialWorld,h,run)};}
 function practice(){return strategyView(tutorialWorld,'Practice');}
-let draftPlan=null,draftKey=null,replayControl=null;
+let draftPlan=null,draftKey=null,replayControl=null,demoAvailable=false;
 function message(s){$('message').textContent=s;}
 function showInspection(p,text){for(const b of $('places').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.site===p.id));$('inspectTitle').textContent=p.name;$('inspectText').textContent=text;$('inspectCard').hidden=false;}
 function graphicsFallback(e){try{world?.destroy();}catch{}world=null;$('scene').replaceChildren();const fallback=document.createElement('div');fallback.className='sceneLoading';fallback.textContent='3D unavailable on this device. Explore field notes and make decisions in the sidebar.';$('scene').append(fallback);console.warn('3D renderer unavailable',e);}
@@ -63,7 +63,7 @@ function render(animate=false){
  $('inspectCard').hidden=true;world?.clearInspection();applyWorld(state,animate);$('decisionScroll').scrollTop=0;
 }
 async function load(){
- busy=true;$('mode').disabled=true;try{const r=await fetch('/api/daily',{cache:'no-store'});const data=await r.json();if(!r.ok)throw Error(data.error||'Unable to load today’s world.');state=data;render();}
+ busy=true;$('mode').disabled=true;try{const r=await fetch('/api/daily',{cache:'no-store'});const data=await r.json();if(!r.ok)throw Error(data.error||'Unable to load today’s world.');tutorial=false;demoAvailable=data.mode==='demo';state=data;render();}
  catch(e){if(state?.day==='Practice'){tutorial=true;render();}else if(!state){$('title').textContent='Butterfly Effect';$('question').textContent='Awaiting a new world';$('brief').textContent='A fresh edition will appear when published.';}message(e.message+' You can still play the tutorial.');}
  finally{busy=false;$('mode').disabled=false;}
 }
@@ -141,11 +141,12 @@ function inspectObservation(id){
  if(world?.inspectObservation)world.inspectObservation(id,true);else showInspection({id:o.site,name:o.title},o.text);
 }
 function renderStrategy(){
- document.body.classList.add('strategyMode');$('strategyPanel').hidden=false;$('mode').textContent=tutorial?'Daily world':'Tutorial';$('title').textContent=state.title;fillPopulation();$('inspectCard').hidden=true;setSettings(false);
+ const demo=state.mode==='demo',replayable=tutorial||demo;
+ document.body.classList.add('strategyMode');$('strategyPanel').hidden=false;$('mode').textContent=tutorial?(demoAvailable?'Demo world':'Daily world'):'Tutorial';$('title').textContent=state.title;fillPopulation();$('inspectCard').hidden=true;setSettings(false);
  const key=state.day+':'+state.theme+':v'+state.strategy.version;if(!draftPlan||draftKey!==key){draftPlan=Array(state.total).fill(null);draftKey=key;if(!tutorial&&!state.complete)try{const saved=JSON.parse(sessionStorage.getItem('be-plan:'+key)||'null');if(Array.isArray(saved)&&saved.length===state.total)draftPlan=saved;}catch{}}
  $('commit').hidden=state.complete;$('commit').disabled=true;$('commit').textContent='Submit plan & start crisis';$('share').hidden=!state.complete||tutorial;
- mountStrategy($('strategyPanel'),state,draftPlan,{inspect:inspectObservation,visit:site=>{closeInspection();world?.visit(site);},changed:(ok,plan)=>{$('commit').disabled=!ok;if(!tutorial)try{sessionStorage.setItem('be-plan:'+key,JSON.stringify(plan));}catch{}},replay:()=>replayStrategy(state),retry:tutorial?()=>{draftPlan=null;state=practice();render();}:null,optimal:async()=>{if(tutorial)return solutionFor(tutorialWorld,PRACTICE_SOLUTION);const r=await fetch('/api/optimal',{cache:'no-store'}),s=await r.json();if(!r.ok)throw Error(s.error);return s;}});
- message(state.complete?(tutorial?'Practice · replay anytime':'Your one daily plan is complete. Return tomorrow.'):'');
+ mountStrategy($('strategyPanel'),state,draftPlan,{inspect:inspectObservation,visit:site=>{closeInspection();world?.visit(site);},changed:(ok,plan)=>{$('commit').disabled=!ok;if(!tutorial)try{sessionStorage.setItem('be-plan:'+key,JSON.stringify(plan));}catch{}},replay:()=>replayStrategy(state),retry:replayable?()=>{draftPlan=null;draftKey=null;if(tutorial){state=practice();render();}else load();}:null,optimal:async()=>{if(tutorial)return solutionFor(tutorialWorld,PRACTICE_SOLUTION);if(demo)return state.demoSolution;const r=await fetch('/api/optimal',{cache:'no-store'}),s=await r.json();if(!r.ok)throw Error(s.error);return s;}});
+ message(state.complete?(replayable?'Replay anytime':'Your one daily plan is complete. Return tomorrow.'):demo?'Demo · replay anytime':'');
  $('decisionScroll').scrollTop=0;applyWorld(state,false);
 }
 async function submitStrategy(){

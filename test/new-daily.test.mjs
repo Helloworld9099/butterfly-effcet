@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {DAILY_CATALOG} from '../daily-catalog.mjs';
-import {dailyWorld,FIRST_NEW_DAY,LAST_AUTHORED_DAY} from '../daily.mjs';
+import {dailyWorld,FIRST_NEW_DAY,LAST_AUTHORED_DAY,DEMO_WORLD} from '../daily.mjs';
 import {legacyDailyWorld,play} from '../public/engine.mjs';
 import {EXPEDITIONS,terrainHeight} from '../public/expedition-scenes.mjs';
 import {EFFECTS,PLACES,decisionLocation,visualState} from '../public/world-state.mjs';
@@ -17,7 +17,7 @@ test('calendar is consecutive, unique, and never recycles a new edition',()=>{
  assert.equal(shapes.size,DAILY_CATALOG.length);
  assert.equal(dailyWorld('2026-12-22'),null);assert.equal(dailyWorld('2027-01-01'),null);
  assert.deepEqual(dailyWorld('2026-12-14'),legacyDailyWorld('2026-12-14'));
- assert.equal(LAST_AUTHORED_DAY,'2026-12-21');
+ assert.equal(LAST_AUTHORED_DAY,'2026-12-21');assert.equal(DEMO_WORLD,DAILY_CATALOG[0]);assert.equal(DEMO_WORLD.rulesVersion,3);
 });
 for(const w of DAILY_CATALOG)test(w.title+' has 59,049 deterministic survival paths and a complete scene',()=>{
  const theme=w.theme,s=EXPEDITIONS[theme];assert.equal(w.steps.length,10);assert.equal(w.hazards.length,10);assert.equal(s.sites.length,10);assert.equal(EFFECTS[theme].flat().length,30);assert.equal(new Set(EFFECTS[theme].flat()).size,30);

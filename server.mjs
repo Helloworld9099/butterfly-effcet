@@ -2,7 +2,7 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {randomBytes} from 'node:crypto';
 import {dayKey,play} from './public/engine.mjs';
-import {dailyWorld} from './daily.mjs';
+import {dailyWorld,DEMO_WORLD} from './daily.mjs';
 import {learningFor,optimalRoute} from './public/learning.mjs';
 import {strategyView,strategySpec,planCheck} from './public/strategy-engine.mjs';
 import {optimalStrategy} from './strategy-solutions.mjs';
@@ -51,15 +51,21 @@ function view(day,history){
  const run=play(w,history);
  return {day,title:w.title,theme:w.theme,intro:w.intro,labels:w.stats,total:w.steps.length,history,...run,next:run.next?[run.next[0],null,run.next[2].map(o=>[o[0]])]:null,learning:learningFor(w,history,run)};
 }
+function demoView(plan=null){
+ const result={...strategyView(DEMO_WORLD,'Demo',plan),mode:'demo'};
+ if(plan)result.demoSolution=optimalStrategy(DEMO_WORLD);
+ return result;
+}
 export default async function handler(req,res){
  try{
   const path=new URL(req.url,'http://localhost').pathname;
   res.setHeader('X-Content-Type-Options','nosniff');
   if(path==='/api/daily'&&req.method==='GET'){
    const day=currentDay();
-   if(!dailyWorld(day))return json(res,404,{error:'Today’s new world has not been published yet.'});
-   const id=identify(req,res);
-   const w=dailyWorld(day),db=await store();
+   const w=dailyWorld(day);
+   // The fallback requires neither a player cookie nor a progress store.
+   if(!w)return json(res,200,demoView());
+   const id=identify(req,res),db=await store();
    return json(res,200,w.rulesVersion===3?strategyView(w,day,await db.loadPlan(id,day)):view(day,await db.load(id,day)));
   }
   if(path==='/api/optimal'&&req.method==='GET'){
@@ -75,6 +81,11 @@ export default async function handler(req,res){
    if(!req.headers['content-type']?.startsWith('application/json'))return json(res,415,{error:'JSON required'});
    let input;try{input=await body(req);}catch{return json(res,400,{error:'Invalid request'});}
    const day=currentDay(),w=dailyWorld(day);
+   if(!w&&input?.day==='Demo'){
+    const check=planCheck(strategySpec(DEMO_WORLD),input.plan);if(!check.ok)return json(res,400,{error:check.error});
+    const plan=input.plan.map(a=>({choice:a.choice,start:a.start}));
+    return json(res,200,demoView(plan));
+   }
    if(input?.day!==day||w?.rulesVersion!==3)return json(res,409,{error:'This edition is not accepting plans.'});
    const check=planCheck(strategySpec(w),input.plan);if(!check.ok)return json(res,400,{error:check.error});
    const plan=input.plan.map(a=>({choice:a.choice,start:a.start})),id=identify(req,res),db=await store();

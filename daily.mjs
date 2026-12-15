@@ -9,3 +9,7 @@ export function dailyWorld(day){
  return day<FIRST_NEW_DAY?legacyDailyWorld(day):byDate.get(day)??null;
 }
 export const LAST_AUTHORED_DAY=DAILY_CATALOG.at(-1)?.day;
+
+// A fixed, separately labeled replayable showcase, not another daily edition.
+export const DEMO_WORLD=byDate.get(FIRST_NEW_DAY);
+if(!DEMO_WORLD||DEMO_WORLD.rulesVersion!==3)throw Error('Missing strategy demo');
