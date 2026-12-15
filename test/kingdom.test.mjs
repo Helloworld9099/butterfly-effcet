@@ -50,3 +50,5 @@ test('single-file line recedes behind one foreground visitor',()=>{
  assert.ok(svg.lastIndexOf('class="current-person"')>svg.lastIndexOf('class="waiting-person"'));
  assert.equal((courtMarkup(deck,9).match(/class="waiting-person"/g)||[]).length,0);
 });
+
+test('100 scheduled days have unique audiences and fresh resources',()=>{const decks=new Set();for(let i=0;i<100;i++){const d=new Date(Date.UTC(2026,11,16+i)).toISOString().slice(0,10);const deck=dailyVisitors(d);assert.equal(deck.length,10);decks.add(deck.map(v=>v.id).sort((a,b)=>a-b).join(','));assert.deepEqual(replay(d,[]).values,[50,50,50,50]);}assert.equal(decks.size,100);assert.doesNotMatch(html,/DAILY COMPLETE/);});
