@@ -18,9 +18,20 @@ test('all reachable daily paths clamp resources and terminate on failure or visi
  const day='2026-12-15';assert.deepEqual(replay(day,[]).values,[50,50,50,50]);let fallen=0,survived=0;
  function walk(h){const s=replay(day,h);assert.ok(s.values.every(n=>Number.isInteger(n)&&n>=0&&n<=100));
   if(s.finished){if(s.fallen){fallen++;assert.ok(s.values.includes(0));assert.deepEqual(replay(day,[...h,0,1]),s);}else{survived++;assert.equal(s.step,10);assert.ok(ending(s.values));}return;}
-  for(let c=0;c<3;c++)walk([...h,c]);
+  for(let c=0;c<3;c++)if(!s.next.options[c].locked)walk([...h,c]);
  }walk([]);assert.ok(fallen>0&&survived>0);console.log({fallen,survived});
 });
 test('reload reconstructs exact values and completed attempts cannot advance',()=>{
- const day='2026-12-15',a=replay(day,[0,1,2]);assert.deepEqual(replay(day,JSON.parse(JSON.stringify(a.history))),a);const s=replay(day,Array(10).fill(0));assert.equal(s.finished,true);assert.deepEqual(replay(day,[...s.history,2]),s);assert.equal(ending([80,40,20,60]),'Rich but Hated');
+ const day='2026-12-15',a=replay(day,[0,1,2]);assert.deepEqual(replay(day,JSON.parse(JSON.stringify(a.history))),a);let s=replay(day,[]);while(!s.finished)s=replay(day,[...s.history,s.next.options.findIndex(o=>!o.locked)]);assert.equal(s.finished,true);assert.deepEqual(replay(day,[...s.history,2]),s);assert.equal(ending([80,40,20,60]),'Rich but Hated');
+});
+
+test('earlier actions produce different later requests, restrictions and discounts',()=>{
+ const day='2026-12-15',states=[];
+ for(let a=0;a<3;a++)for(let b=0;b<3;b++)for(let c=0;c<3;c++){const s=replay(day,[a,b,c]);if(!s.finished)states.push(s);}
+ const locked=states.find(s=>s.next.branch?.kind==='lock');assert.ok(locked);assert.ok(locked.next.context);assert.equal(locked.next.options.filter(o=>o.locked).length,1);
+ const forbidden=locked.next.options.findIndex(o=>o.locked);assert.deepEqual(replay(day,[...locked.history,forbidden]),locked);
+ assert.ok(new Set(states.map(s=>JSON.stringify(s.next.branch))).size>1);
+ let found=null;function search(h){if(found)return;const s=replay(day,h);if(s.finished)return;if(s.next.branch?.kind==='discount'){found=s;return;}for(let c=0;c<3;c++)if(!s.next.options[c].locked)search([...h,c]);}search([]);assert.ok(found);
+ const b=found.next.branch,original=dailyVisitors(day)[found.step].options[b.option];assert.equal(found.next.options[b.option].delta.find((v,i)=>v!==original.delta[i])-original.delta.find((v,i)=>v!==found.next.options[b.option].delta[i]),3);
+ const legacy=replay(day,locked.history,1);assert.equal(legacy.next.branch,undefined);assert.ok(legacy.next.options.every(o=>!o.locked));
 });

@@ -13,3 +13,6 @@ The same UTC date yields the same ten visitors for everyone. A 32-day cycle pres
 `npm test` tests the inline engine, including all reachable paths for one daily, tradeoffs, a year of daily decks, replay, and caps. GitHub Actions runs Chromium browser tests for phone/desktop, automatic rollover, saved choices, early failure, and storage-disabled behavior.
 
 The prior 3D game is preserved in Git history at commit `0fd5653`; it is no longer served by the live runtime.
+
+## Royal audience interface
+The page fills the viewport with two vertical resources at each side, an inline SVG character and waiting queue, speech bubble, and three horizontal responses. Hover/focus previews actual capped changes; small/touch screens show them directly. Two follow-up opportunities at visitors 4 and 8 use recorded earlier resource changes, with a single commitment lock or a three-unit cost reduction when relevant. All remain deterministic; existing v1 browser saves retain their original rules. No external artwork or dependencies.
