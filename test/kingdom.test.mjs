@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const html=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
 const source=html.split('<script>')[1].split('// UI BOOT')[0];
-const {VISITORS,dailyVisitors,replay,ending,characterProfile,character,queueLayout,courtMarkup}=new Function(source+'\nreturn {VISITORS,dailyVisitors,replay,ending,characterProfile,character,queueLayout,courtMarkup};')();
+const {VISITORS,dailyVisitors,replay,ending,characterProfile,character,queueLayout,courtMarkup,replayTutorial,BALANCED,nondominated}=new Function(source+'\nreturn {VISITORS,dailyVisitors,replay,ending,characterProfile,character,queueLayout,courtMarkup,replayTutorial,BALANCED,nondominated};')();
 test('single self-contained HTML, 320 different visitors and non-dominated tradeoffs',()=>{
  assert.equal(VISITORS.length,320);assert.equal(new Set(VISITORS.map(v=>v.name)).size,320);assert.equal(new Set(VISITORS.map(v=>v.request)).size,320);
  assert.doesNotMatch(html,/<script[^>]*\bsrc=|<link[^>]*stylesheet|<img\b/);
@@ -27,11 +27,11 @@ test('reload reconstructs exact values and completed attempts cannot advance',()
 
 test('earlier actions produce different later requests, restrictions and discounts',()=>{
  const day='2026-12-15',states=[];
- for(let a=0;a<3;a++)for(let b=0;b<3;b++)for(let c=0;c<3;c++){const s=replay(day,[a,b,c]);if(!s.finished)states.push(s);}
+ for(let a=0;a<3;a++)for(let b=0;b<3;b++)for(let c=0;c<3;c++){const s=replay(day,[a,b,c],2);if(!s.finished)states.push(s);}
  const locked=states.find(s=>s.next.branch?.kind==='lock');assert.ok(locked);assert.ok(locked.next.context);assert.equal(locked.next.options.filter(o=>o.locked).length,1);
- const forbidden=locked.next.options.findIndex(o=>o.locked);assert.deepEqual(replay(day,[...locked.history,forbidden]),locked);
+ const forbidden=locked.next.options.findIndex(o=>o.locked);assert.deepEqual(replay(day,[...locked.history,forbidden],2),locked);
  assert.ok(new Set(states.map(s=>JSON.stringify(s.next.branch))).size>1);
- let found=null;function search(h){if(found)return;const s=replay(day,h);if(s.finished)return;if(s.next.branch?.kind==='discount'){found=s;return;}for(let c=0;c<3;c++)if(!s.next.options[c].locked)search([...h,c]);}search([]);assert.ok(found);
+ let found=null;function search(h){if(found)return;const s=replay(day,h,2);if(s.finished)return;if(s.next.branch?.kind==='discount'){found=s;return;}for(let c=0;c<3;c++)if(!s.next.options[c].locked)search([...h,c]);}search([]);assert.ok(found);
  const b=found.next.branch,original=dailyVisitors(day)[found.step].options[b.option];assert.equal(found.next.options[b.option].delta.find((v,i)=>v!==original.delta[i])-original.delta.find((v,i)=>v!==found.next.options[b.option].delta[i]),3);
  const legacy=replay(day,locked.history,1);assert.equal(legacy.next.branch,undefined);assert.ok(legacy.next.options.every(o=>!o.locked));
 });
@@ -52,3 +52,6 @@ test('single-file line recedes behind one foreground visitor',()=>{
 });
 
 test('100 scheduled days have unique audiences and fresh resources',()=>{const decks=new Set();for(let i=0;i<100;i++){const d=new Date(Date.UTC(2026,11,16+i)).toISOString().slice(0,10);const deck=dailyVisitors(d);assert.equal(deck.length,10);decks.add(deck.map(v=>v.id).sort((a,b)=>a-b).join(','));assert.deepEqual(replay(d,[]).values,[50,50,50,50]);}assert.equal(decks.size,100);assert.doesNotMatch(html,/DAILY COMPLETE/);});
+
+test('new daily choices are equally weighted but not dominated',()=>{for(const options of BALANCED.values()){assert.ok(nondominated(options));assert.equal(new Set(options.map(o=>o.delta.reduce((a,b)=>a+b,0))).size,1);}});
+test('all 27 tutorial paths teach two consequential followups',()=>{const outcomes=new Set();for(let a=0;a<3;a++)for(let b=0;b<3;b++)for(let c=0;c<3;c++){const first=replayTutorial([a]),second=replayTutorial([a,b]),end=replayTutorial([a,b,c]);assert.equal(first.next.options.length,3);assert.equal(second.next.options.length,3);assert.ok(first.next.context&&second.next.context);assert.equal(end.step,3);assert.ok(end.finished&&end.values.every(n=>n>0));outcomes.add(end.values.join(','));}assert.ok(outcomes.size>10);assert.deepEqual(replayTutorial([]).values,[50,50,50,50]);});
