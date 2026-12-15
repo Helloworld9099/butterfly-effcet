@@ -1,54 +1,32 @@
 import {chromium} from 'playwright';
-import {spawn} from 'node:child_process';import {mkdtemp,mkdir,rm} from 'node:fs/promises';import {tmpdir} from 'node:os';import {join} from 'node:path';import assert from 'node:assert/strict';
-import {DAILY_CATALOG} from '../daily-catalog.mjs';import {quickView,quickOptimal} from '../quick-daily.mjs';
-const scratch=await mkdtemp(join(tmpdir(),'butterfly-qa-')),output='qa-screenshots';await mkdir(output,{recursive:true});
-const browser=await chromium.launch({headless:true,args:['--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
-let server;const errors=[],base='http://127.0.0.1:3081';
-async function launch(day){server=spawn(process.execPath,['server.mjs'],{env:{...process.env,VERCEL:'',BLOB_READ_WRITE_TOKEN:'',NODE_ENV:'test',BUTTERFLY_TEST_DAY:day,DB_PATH:join(scratch,'rotation.sqlite'),PORT:'3081'},stdio:'inherit'});for(let i=0;i<80;i++){try{if((await fetch(base+'/')).ok)return;}catch{}await new Promise(r=>setTimeout(r,150));}throw Error('Server did not start');}
-async function stop(){if(server){const s=server;server=null;if(s.exitCode===null){const done=new Promise(r=>s.once('exit',r));s.kill('SIGTERM');await done;}}}
-async function open(viewport){const ctx=await browser.newContext({viewport,reducedMotion:'reduce'}),page=await ctx.newPage();page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR',e.stack);});await page.goto(base);return {ctx,page};}
-async function ready(page,theme){await page.waitForFunction(t=>{const d=window.__butterflyDiagnostics?.();return d?.theme===t&&d.triangles>1000;},theme,{timeout:40000});}
-async function pickLocation(page,i,marker=false){
- if(marker){await page.locator('.landmarkButton[data-task="'+i+'"]').click();}
- else{await page.locator('#locationMenu summary').click();await page.locator('#locationList button[data-task="'+i+'"]').click();}
- await page.locator('.quickChoice').first().waitFor();assert.equal(await page.locator('.quickChoice').count(),3);
+import {mkdir,readFile} from 'node:fs/promises';
+import assert from 'node:assert/strict';
+const html=await readFile(new URL('../public/index.html',import.meta.url),'utf8');
+const {dailyVisitors,replay}=new Function(html.split('<script>')[1].split('// UI BOOT')[0]+'\nreturn {dailyVisitors,replay};')();
+const day='2026-12-15',next='2026-12-16',date=new Date(day+'T12:00:00Z'),path=new URL('../public/index.html',import.meta.url).href;
+await mkdir('qa-screenshots',{recursive:true});
+const browser=await chromium.launch({headless:true});
+const errors=[];
+async function open(width,height,blocked=false){
+ const context=await browser.newContext({viewport:{width,height},reducedMotion:'reduce'});const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.clock.install({time:date});
+ if(blocked)await page.addInitScript(()=>Object.defineProperty(window,'localStorage',{get(){throw new Error('Disabled storage')}}));
+ await page.goto(path);await page.locator('.choice').first().waitFor();return {context,page};
 }
-async function choose(page,choices){
- for(let i=choices.length-1;i>=0;i--){await pickLocation(page,i);await page.locator('.quickChoice').nth(choices[i]).click();assert.equal(await page.locator('.decision').isVisible(),false);}
- await page.locator('#reviewOrders').click();await page.getByRole('heading',{name:'Ready to send your orders?'}).waitFor();
-}
-async function inspect(page){await page.getByRole('button',{name:'Inspect this location ↗'}).click();await page.locator('#inspectCard').waitFor();assert.ok((await page.locator('#inspectText').textContent()).length>20);await page.locator('#closeInspect').click();}
-async function acknowledge(page,expected){
- await page.getByRole('button',{name:'Enter today’s world →'}).waitFor();assert.match(await page.locator('#strategyPanel h2').textContent(),new RegExp(expected.toLocaleString('en-US')+' survived'));await page.locator('.quickDetails summary').first().click();assert.match(await page.locator('.quickDetails').first().textContent(),/best achievable population/);await page.getByRole('button',{name:'Enter today’s world →'}).click();
+async function values(page){return page.locator('.resource .number').allTextContents().then(v=>v.map(Number));}
+function find(day,fall){let found;function search(h){if(found)return;const s=replay(day,h);if(s.finished){if(s.fallen===fall)found=h;return;}for(let i=0;i<3;i++)search([...h,i]);}search([]);return found;}
+async function pick(page,day,h,index){
+ await page.locator('.choice').nth(h[index]).click();const s=replay(day,h.slice(0,index+1));assert.deepEqual(await values(page),s.values);
+ if(s.finished)await page.locator('#endTitle').waitFor();else{assert.equal(await page.locator('.choice.chosen').count(),1);assert.match(await page.locator('.feedback').textContent(),/[+-]\d/);await page.locator('.next').click();await page.getByText('Visitor '+(index+2)+' of 10',{exact:true}).waitFor();}
 }
 try{
- await launch('2026-12-14');
- const legacy=await open({width:390,height:844});await ready(legacy.page,'river');assert.equal(await legacy.page.locator('#choices .choice').count(),3);
- const old=await legacy.ctx.request.post(base+'/api/choice',{data:{day:'2026-12-14',step:0,choice:0}});assert.equal(old.status(),200);await legacy.page.reload();await ready(legacy.page,'river');assert.equal((await (await legacy.ctx.request.get(base+'/api/daily')).json()).history.length,1);
- await legacy.page.locator('#mode').click();await ready(legacy.page,'village');await choose(legacy.page,[2,2,2]);await legacy.page.getByRole('button',{name:'Watch the result →'}).click();await legacy.page.getByRole('button',{name:'Play again'}).waitFor();assert.equal(await legacy.page.locator('#populationCount').textContent(),'235');await legacy.page.getByRole('button',{name:'Play again'}).click();await legacy.page.locator('#mapDispatch').waitFor();assert.equal(await legacy.page.locator('.decision').isVisible(),false);await legacy.ctx.close();await stop();
- let session,previous=null;
- for(let i=0;i<DAILY_CATALOG.length;i++){
-  const w=DAILY_CATALOG[i];await launch(w.day);
-  if(!session)session=await open({width:1440,height:900});else await session.page.reload();
-  const {page,ctx}=session;
-  if(previous){await acknowledge(page,previous.population.alive);}
-  await ready(page,w.theme);await page.locator('#mapDispatch').waitFor();assert.equal(await page.locator('.decision').isVisible(),false);assert.equal(await page.locator('.landmarkButton').count(),10);assert.equal(await page.locator('.landmarkButton:visible').count(),10);
-  assert.equal(await page.locator('.quickChoice').count(),0);assert.equal(await page.locator('.planningTimeline,.taskCard,.decisionNavigation').count(),0);assert.equal((await ctx.request.get(base+'/api/optimal')).status(),403);
-  const initial=await (await ctx.request.get(base+'/api/daily')).json();assert.equal(initial.quick,true);assert.equal(initial.replay,undefined);assert.equal(initial.solution,undefined);
-  if(i===0){await pickLocation(page,0,true);await inspect(page);await page.locator('.quickChoice').first().click();assert.equal(await page.locator('.decision').isVisible(),false);await pickLocation(page,0);assert.equal(await page.locator('.quickChoice').first().getAttribute('aria-pressed'),'true');await page.getByRole('button',{name:'Close decision'}).click();assert.equal(await page.locator('.decision').isVisible(),false);await page.screenshot({path:output+'/map-overview.png'});}
-  if(i===1)await page.setViewportSize({width:390,height:844});
-  if(i===2)await page.setViewportSize({width:1440,height:900});
-  const choices=i%2?Array(10).fill(0):quickOptimal(w).plan.map(a=>a.choice);previous=quickView(w,w.day,choices);
-  await choose(page,choices);await page.screenshot({path:output+'/'+w.id+'-choices.png'});
-  const response=page.waitForResponse(r=>r.url().endsWith('/api/plan')&&r.request().method()==='POST');await page.getByRole('button',{name:'Submit today’s choices →'}).click();const sealed=await (await response).json();assert.equal(sealed.locked,true);assert.equal(sealed.replay,undefined);assert.equal(sealed.solution,undefined);assert.equal(sealed.population.alive,w.population);
-  await page.getByRole('heading',{name:'Your world is in motion.'}).waitFor();assert.equal(await page.locator('.quickChoice').count(),0);
-  assert.equal((await ctx.request.post(base+'/api/plan',{data:{day:w.day,choices}})).status(),409);assert.equal((await ctx.request.get(base+'/api/optimal')).status(),403);
-  const reveal=await (await ctx.request.get(base+'/api/reveal?after='+(i?DAILY_CATALOG[i-1].day:''))).json();assert.equal(reveal.result,null);
-  await page.reload();await page.getByRole('heading',{name:'Your world is in motion.'}).waitFor();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
-  console.log(w.title+' choice flow, immutable sealed result, rollover handoff and reload passed');await stop();
- }
- await launch('2026-12-22');await session.page.reload();await acknowledge(session.page,previous.population.alive);await ready(session.page,'ember');await session.page.locator('#mapDispatch').waitFor();
- assert.equal((await (await session.ctx.request.get(base+'/api/daily')).json()).mode,'demo');await session.ctx.close();
- const demo=await open({width:390,height:844});await ready(demo.page,'ember');await choose(demo.page,Array(10).fill(2));await demo.page.getByRole('button',{name:'Watch the result →'}).click();await demo.page.getByRole('button',{name:'Play again'}).waitFor();assert.match(await demo.page.locator('#strategyPanel h2').textContent(),/survived/);await demo.page.getByRole('button',{name:'Play again'}).click();await demo.page.locator('#mapDispatch').waitFor();assert.equal(await demo.page.locator('.decision').isVisible(),false);await demo.ctx.close();
- assert.deepEqual(errors,[]);console.log('Browser QA passed: legacy, practice, seven daily rollovers, sealed results, prior-day optimal, demo fallback and mobile.');
-}finally{await browser.close();await stop();await rm(scratch,{recursive:true,force:true});}
+ const desktop=await open(1366,900);const {page,context}=desktop;assert.deepEqual(await values(page),[50,50,50,50]);assert.equal(await page.locator('.choice').count(),3);
+ assert.equal(await page.locator('.visitor-name').textContent(),dailyVisitors(day)[0].name);await page.screenshot({path:'qa-screenshots/kingdom-desktop.png'});
+ const good=find(day,false);await pick(page,day,good,0);await page.reload();assert.equal(await page.locator('.visitor-name').textContent(),dailyVisitors(day)[1].name);assert.deepEqual(await values(page),replay(day,good.slice(0,1)).values);
+ for(let i=1;i<good.length;i++)await pick(page,day,good,i);
+ assert.equal(await page.locator('.choice').count(),0);assert.equal(await page.locator('.final-value').count(),4);await page.screenshot({path:'qa-screenshots/kingdom-ending.png'});await page.reload();await page.locator('#endTitle').waitFor();assert.deepEqual(await values(page),replay(day,good).values);
+ await page.clock.setSystemTime(new Date(next+'T12:00:00Z'));await page.clock.runFor(15001);await page.locator('.choice').first().waitFor();assert.deepEqual(await values(page),[50,50,50,50]);assert.equal(await page.locator('.visitor-name').textContent(),dailyVisitors(next)[0].name);await context.close();
+ const mobile=await open(390,844);assert.equal(await mobile.page.locator('.visitor-name').textContent(),dailyVisitors(day)[0].name);assert.equal(await mobile.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await mobile.page.screenshot({path:'qa-screenshots/kingdom-mobile.png'});
+ const bad=find(day,true);for(let i=0;i<bad.length;i++)await pick(mobile.page,day,bad,i);assert.equal(await mobile.page.locator('#endTitle').textContent(),'Your kingdom fell');assert.ok((await values(mobile.page)).includes(0));await mobile.page.reload();assert.equal(await mobile.page.locator('#endTitle').textContent(),'Your kingdom fell');await mobile.context.close();
+ const fallback=await open(320,700,true);assert.match(await fallback.page.locator('#storageStatus').textContent(),/Storage unavailable/);assert.equal(await fallback.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);for(let i=0;i<good.length;i++)await pick(fallback.page,day,good,i);assert.equal(await fallback.page.locator('.choice').count(),0);await fallback.context.close();
+ assert.deepEqual(errors,[]);console.log('Browser QA passed: desktop, phone, 320px, exact deltas, reload, completion, early failure, UTC rollover, and blocked storage.');
+}finally{await browser.close();}

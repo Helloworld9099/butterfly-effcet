@@ -1,22 +1,14 @@
 {
   "name": "butterfly-effect",
-  "version": "0.2.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "npm run assets && node server.mjs",
-    "assets": "node scripts/build.mjs",
-    "test": "node --test",
-    "build": "node --test && node --check public/app.mjs && node scripts/build.mjs"
+    "start": "node server.mjs",
+    "test": "node --test test/kingdom.test.mjs",
+    "build": "node --test test/kingdom.test.mjs"
   },
   "engines": {
     "node": "22.x"
-  },
-  "dependencies": {
-    "@vercel/blob": "2.9.0",
-    "three": "0.180.0"
-  },
-  "devDependencies": {
-    "esbuild": "0.25.12"
   }
 }

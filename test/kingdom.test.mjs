@@ -1,0 +1,26 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const html=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
+const source=html.split('<script>')[1].split('// UI BOOT')[0];
+const {VISITORS,dailyVisitors,replay,ending}=new Function(source+'\nreturn {VISITORS,dailyVisitors,replay,ending};')();
+test('single self-contained HTML, 320 different visitors and non-dominated tradeoffs',()=>{
+ assert.equal(VISITORS.length,320);assert.equal(new Set(VISITORS.map(v=>v.name)).size,320);assert.equal(new Set(VISITORS.map(v=>v.request)).size,320);
+ assert.doesNotMatch(html,/<script[^>]*\bsrc=|<link[^>]*stylesheet|<img\b/);
+ for(const v of VISITORS){assert.equal(v.options.length,3);assert.equal(new Set(v.options.map(o=>o.text)).size,3);for(let i=0;i<3;i++){const a=v.options[i].delta;assert.equal(a.length,4);assert.ok(a.every(Number.isInteger)&&a.some(n=>n<0)&&a.some(n=>n>0));for(let j=0;j<3;j++)if(i!==j)assert.ok(!a.every((n,k)=>n>=v.options[j].delta[k]),v.name+' dominated');}}
+});
+test('32-day cycles contain all visitors with no next-day repeats for a year',()=>{
+ const epoch=Math.floor(Date.UTC(2026,11,15)/86400000/32)*32,seen=new Set();
+ for(let i=0;i<32;i++){const d=new Date((epoch+i)*86400000).toISOString().slice(0,10);for(const v of dailyVisitors(d)){assert.ok(!seen.has(v.id));seen.add(v.id);}}assert.equal(seen.size,320);
+ for(let i=0;i<366;i++){const day=new Date(Date.UTC(2026,11,15+i)).toISOString().slice(0,10),next=new Date(Date.UTC(2026,11,16+i)).toISOString().slice(0,10),deck=dailyVisitors(day);assert.deepEqual(deck,dailyVisitors(day));assert.equal(deck.length,10);assert.equal(new Set(deck.map(v=>v.id)).size,10);assert.ok(deck.every(v=>!dailyVisitors(next).some(n=>n.id===v.id)));}
+});
+test('all reachable daily paths clamp resources and terminate on failure or visitor ten',()=>{
+ const day='2026-12-15';assert.deepEqual(replay(day,[]).values,[50,50,50,50]);let fallen=0,survived=0;
+ function walk(h){const s=replay(day,h);assert.ok(s.values.every(n=>Number.isInteger(n)&&n>=0&&n<=100));
+  if(s.finished){if(s.fallen){fallen++;assert.ok(s.values.includes(0));assert.deepEqual(replay(day,[...h,0,1]),s);}else{survived++;assert.equal(s.step,10);assert.ok(ending(s.values));}return;}
+  for(let c=0;c<3;c++)walk([...h,c]);
+ }walk([]);assert.ok(fallen>0&&survived>0);console.log({fallen,survived});
+});
+test('reload reconstructs exact values and completed attempts cannot advance',()=>{
+ const day='2026-12-15',a=replay(day,[0,1,2]);assert.deepEqual(replay(day,JSON.parse(JSON.stringify(a.history))),a);const s=replay(day,Array(10).fill(0));assert.equal(s.finished,true);assert.deepEqual(replay(day,[...s.history,2]),s);assert.equal(ending([80,40,20,60]),'Rich but Hated');
+});
