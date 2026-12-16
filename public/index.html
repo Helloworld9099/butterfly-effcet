@@ -325,7 +325,7 @@ function courtMarkup(deck,index){
    b.append(letter,make("span",option.text,"choice-label"),effects);b.disabled=showing||!!option.locked;b.classList.toggle("chosen",showing&&game.last.choice===i);
    b.setAttribute("aria-label","ABC"[i]+": "+option.text+". "+(option.locked?"Locked: "+option.reason:formatChanges(delta)));b.onclick=()=>choose(i);choices.append(b);
   });panel.append(choices);
-  const response=make("div",null,"response"),feedback=make("p",showing?formatChanges(game.last.changes):"","feedback");feedback.setAttribute("aria-live","polite");feedback.setAttribute("role","status");response.append(feedback);
+  const response=make("div",null,"response"),feedback=make("p",game.last?formatChanges(game.last.changes):"","feedback");feedback.setAttribute("aria-live","polite");feedback.setAttribute("role","status");response.append(feedback);
   if(showing){const next=make("button","Next visitor →","next");next.type="button";next.onclick=advance;response.append(next);}
   panel.append(response);if(focus)heading.focus({preventScroll:true});
  }
@@ -334,7 +334,7 @@ function courtMarkup(deck,index){
   if((mode==="daily"&&(syncDay()||syncSaved()))||showing||game.finished||!Number.isInteger(c)||c<0||c>2||game.next.options[c].locked)return;
   if(mode==="tutorial"){game=practice=replayTutorial([...game.history,c]);}else{game=replay(day,[...game.history,c],game.version);save(game);}
   if(game.finished){showing=false;render(true);return;}
-  showing=true;render();if(mode==="daily")timer=setTimeout(advance,1250);
+  showing=false;render(true);
  }
  function switchMode(next,restart=false){if(next===mode&&!restart)return;clearTimer();showing=false;mode=next;day=utcDay();setDate();if(next==="tutorial"){if(restart)practice=replayTutorial([]);game=practice;}else game=load(day);$("daily-tab").setAttribute("aria-pressed",String(mode==="daily"));$("tutorial-tab").setAttribute("aria-pressed",String(mode==="tutorial"));render(true);}
  $("daily-tab").onclick=()=>switchMode("daily");$("tutorial-tab").onclick=()=>switchMode("tutorial");
